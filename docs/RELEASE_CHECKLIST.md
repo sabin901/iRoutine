@@ -58,4 +58,11 @@ Private backup directory: `~/.codex/backups/iroutine/20261212T202750Z/`. It cont
 - Email transport remains unverified. Supabase's built-in SMTP is restricted to team recipients and is not intended for public production use: https://supabase.com/docs/guides/auth/auth-smtp.
 
 - Hosted pagination follow-up: CSV and account JSON exports both returned all 1,005 synthetic activity rows; all test data was removed with the disposable accounts.
-- Release branch is published as `codex/trust-foundation`. Draft PR creation was refused by the GitHub integration (403); no merge/deployment occurred. Initial remote CI caught an unsupported moving Ubuntu image and missing pg_dump test authentication; the workflow now pins Ubuntu 24.04 and database client 16, and the restore subprocess inherits the test password privately. Remote rerun pending.
+- Release branch is published as `codex/trust-foundation`. Draft PR creation was refused by the GitHub integration (403); no merge/deployment occurred. Initial remote CI caught an unsupported moving Ubuntu image and missing pg_dump test authentication; the workflow now pins Ubuntu 24.04 and database client 16, and the restore subprocess inherits the test password privately. Remote rerun passed both frontend and backend jobs for code commit `892fa5e` (run 49025241991).
+
+## Published verification
+
+- Release branch: `codex/trust-foundation`; verified code commit: `892fa5e8ee11e045c201348c56b9f486e5106782`.
+- GitHub CI: https://github.com/sabin901/iRoutine/actions/runs/49025241991 — both jobs passed, including browser tests/build, production dependency audits, backend tests and database restore/isolation tests.
+- Automatic Vercel Preview succeeded: https://i-routine-6j4sfgqto-sabins-projects-3cc84844.vercel.app. Anonymous requests redirect to Vercel sign-in; hosted application behavior and environment configuration have not been inspected.
+- No merge or production application promotion was performed. Supabase database migrations are already applied as described above.

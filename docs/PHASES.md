@@ -84,3 +84,9 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for current evidence and open g
 ### December 12 hosted database progress
 
 The existing Supabase project is backed up locally, with an isolated auth/public restore verified across 42 existing tables. All five release migrations were rehearsed twice and applied atomically; existing data checksums were preserved. Read-only owner visibility checks passed across three users and 19 public tables. Hosted API/Auth smoke testing, browser acceptance and deployment remain open; see RELEASE_CHECKLIST.md.
+
+### December 12 continuation: recovery and release verification
+
+Password recovery and both email callback formats are implemented. A disposable hosted account verified password replacement, rejection of the old password and reused token, and rejection of external redirect destinations. CSV preview/confirmation/reconciliation and 65-row financial totals passed against Supabase; CSV and JSON exports each returned 1,005 synthetic activity rows. All disposable accounts and their rows were removed.
+
+The release branch is pushed. GitHub CI passed both jobs on code commit `892fa5e`. Vercel built an authenticated preview. Public launch remains gated by hosting configuration/access, actual email delivery, operator privacy/retention details and production smoke tests.

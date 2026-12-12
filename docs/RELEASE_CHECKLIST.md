@@ -56,3 +56,6 @@ Private backup directory: `~/.codex/backups/iroutine/20261212T202750Z/`. It cont
 - Password recovery was verified with a real disposable Supabase account without sending mail: new password accepted, old password rejected, reused token rejected, anonymous reset disabled, external redirect ignored. All test accounts were deleted.
 - Fixed activity/interruption CSV exports to exhaust response pages. A capped 20-row response test verified 65 unique exported activity rows.
 - Email transport remains unverified. Supabase's built-in SMTP is restricted to team recipients and is not intended for public production use: https://supabase.com/docs/guides/auth/auth-smtp.
+
+- Hosted pagination follow-up: CSV and account JSON exports both returned all 1,005 synthetic activity rows; all test data was removed with the disposable accounts.
+- Release branch is published as `codex/trust-foundation`. Draft PR creation was refused by the GitHub integration (403); no merge/deployment occurred. Initial remote CI caught an unsupported moving Ubuntu image and missing pg_dump test authentication; the workflow now pins Ubuntu 24.04 and database client 16, and the restore subprocess inherits the test password privately. Remote rerun pending.

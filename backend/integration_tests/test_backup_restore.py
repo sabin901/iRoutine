@@ -39,11 +39,19 @@ def test_synthetic_backup_can_be_restored(db, tmp_path):
         str(db.info.port),
         "--username",
         db.info.user,
+        "--no-password",
     ]
+    env = dict(os.environ)
+    password = psycopg.conninfo.conninfo_to_dict(
+        os.environ["TEST_DATABASE_ADMIN_URL"]
+    ).get("password")
+    if password:
+        env["PGPASSWORD"] = password
     subprocess.run(
         [dump, *args, "--format=custom", "--file", str(archive), db.info.dbname],
         check=True,
         capture_output=True,
+        env=env,
     )
     restored = "iroutine_restore_" + uuid4().hex
     admin_url = os.environ["TEST_DATABASE_ADMIN_URL"]
@@ -54,6 +62,7 @@ def test_synthetic_backup_can_be_restored(db, tmp_path):
                 [restore, *args, "--exit-on-error", "--dbname", restored, str(archive)],
                 check=True,
                 capture_output=True,
+                env=env,
             )
             with psycopg.connect(admin_url, dbname=restored) as check:
                 assert (

@@ -6,7 +6,9 @@ Reads backend/.env; creates synthetic users and deletes only those users.
 Does not test deployed frontend/backend or email delivery.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+import csv
+import io
 import os
 from pathlib import Path
 import secrets
@@ -192,10 +194,29 @@ try:
             summary.json()["transaction_count"] == 65
             and summary.json()["total_expenses"] == 6.5
         )
+        now = datetime.now(timezone.utc)
+        supabase.table("activities").insert(
+            [
+                {
+                    "user_id": created[0],
+                    "category": "Work",
+                    "start_time": (now - timedelta(hours=1)).isoformat(),
+                    "end_time": now.isoformat(),
+                    "note": f"Synthetic export {i}",
+                }
+                for i in range(1005)
+            ]
+        ).execute()
         csv_export = client.get("/api/export", headers=a)
         assert (
             csv_export.status_code == 200
             and "text/csv" in csv_export.headers["content-type"]
+        )
+        csv_rows = list(csv.reader(io.StringIO(csv_export.text)))
+        activity_rows = [row for row in csv_rows if row and row[0] == "Activity"]
+        assert (
+            len(activity_rows) == 1005
+            and len({row[4] for row in activity_rows}) == 1005
         )
         exported = client.get("/api/account/export", headers=a)
         assert exported.status_code == 200, "Complete account export failed"
@@ -203,6 +224,7 @@ try:
             exported.json()["data"]["decision_workspaces"][0]["user_id"] == created[0]
         )
         assert len(exported.json()["data"]["transactions"]) == 65
+        assert len(exported.json()["data"]["activities"]) == 1005
         deleted = client.delete("/api/account", headers=a)
         assert deleted.status_code == 200, "Disposable account deletion failed"
         assert (
@@ -223,7 +245,7 @@ try:
         )
         created.pop(0)
     print(
-        "PASS: hosted Auth login, ownership isolation, workspace CAS, comparison receipts, stale detection, RLS, CSV preview/confirmation/idempotency/reconciliation, 65-row totals, exports, deletion and cascade."
+        "PASS: hosted Auth login, ownership isolation, workspace CAS, comparison receipts, stale detection, RLS, CSV preview/confirmation/idempotency/reconciliation, 65-row totals, 1005-row exports, deletion and cascade."
     )
 finally:
     for user_id in created:

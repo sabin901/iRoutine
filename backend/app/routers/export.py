@@ -29,26 +29,27 @@ async def export_data(
         end_date = utc_now()
         start_date = end_date - timedelta(days=365)  # Last year
 
-        activities_result = (
-            supabase.table("activities")
-            .select("*")
-            .eq("user_id", user_id)
-            .gte("start_time", start_date.isoformat())
-            .order("start_time", desc=False)
-            .execute()
-        )
+        def all_rows(table, timestamp):
+            rows = []
+            offset = 0
+            while True:
+                page = (
+                    supabase.table(table)
+                    .select("*")
+                    .eq("user_id", user_id)
+                    .gte(timestamp, start_date.isoformat())
+                    .order(timestamp)
+                    .order("id")
+                    .range(offset, offset + 499)
+                    .execute()
+                ).data or []
+                if not page:
+                    return rows
+                rows.extend(page)
+                offset += len(page)
 
-        interruptions_result = (
-            supabase.table("interruptions")
-            .select("*")
-            .eq("user_id", user_id)
-            .gte("time", start_date.isoformat())
-            .order("time", desc=False)
-            .execute()
-        )
-
-        activities = activities_result.data or []
-        interruptions = interruptions_result.data or []
+        activities = all_rows("activities", "start_time")
+        interruptions = all_rows("interruptions", "time")
 
         # Create CSV
         output = StringIO()

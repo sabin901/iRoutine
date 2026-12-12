@@ -117,7 +117,7 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="block text-sm font-bold text-slate-800">Password</label>
+                  <div className="flex items-center justify-between gap-3"><label htmlFor="password" className="block text-sm font-bold text-slate-800">Password</label><Link href="/auth/forgot-password" className="text-xs font-semibold text-sky-700">Forgot password?</Link></div>
                   <div className="relative mt-2">
                     <input
                       id="password"

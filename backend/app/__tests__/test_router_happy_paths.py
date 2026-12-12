@@ -53,6 +53,10 @@ class FakeQuery:
     def limit(self, *_args, **_kwargs):
         return self
 
+    def range(self, start, end):
+        self.rows = self.rows[start : end + 1]
+        return self
+
     def single(self):
         return self
 
@@ -463,3 +467,32 @@ def test_summary_normalizes_month_end_and_exhausts_pages(monkeypatch):
             assert ("user_id", USER_ID) in calls
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_csv_export_exhausts_server_pages(monkeypatch):
+    import csv
+    import io
+
+    fake = patch_supabase(monkeypatch, export)
+    template = fake.store["activities"][0]
+    fake.store["activities"] = [
+        {**template, "id": f"activity-{i}", "note": f"Record {i}"} for i in range(65)
+    ]
+    original = FakeQuery.execute
+
+    def capped(query):
+        return FakeResult(original(query).data[:20])
+
+    monkeypatch.setattr(FakeQuery, "execute", capped)
+    response = run(export.export_data.__wrapped__(request(), USER_ID))
+
+    async def body():
+        chunks = []
+        async for chunk in response.body_iterator:
+            chunks.append(chunk.decode() if isinstance(chunk, bytes) else chunk)
+        return "".join(chunks)
+
+    rows = list(csv.reader(io.StringIO(run(body()))))
+    activities = [row for row in rows if row[0] == "Activity"]
+    assert len(activities) == 65
+    assert len({row[4] for row in activities}) == 65

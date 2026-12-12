@@ -91,3 +91,19 @@ python -m pytest integration_tests --no-cov
 ```
 
 Without that variable the integration suite skips explicitly. CI provisions PostgreSQL 15 and supplies it. The suite executes real RLS and SQL constraints and the FastAPI HTTP routes, with authenticated identity injected and a small SQL adapter replacing the Supabase query client. Hosted Auth token verification and PostgREST transport still need staging verification.
+
+## Authentication release configuration (December 12)
+
+Set Supabase Auth Site URL to the final HTTPS frontend origin. For the current Vercel domain this is `https://i-routine.vercel.app`; confirm it remains the chosen production domain before configuring it.
+
+Allow these exact redirect URLs for the chosen frontend origin:
+- `/auth/callback`
+- `/auth/callback?next=/auth/reset-password`
+
+For local verification, the same paths use `http://localhost:3100`. Remove local redirect entries if no longer needed after launch. Avoid broad production redirect wildcards.
+
+The application supports the default PKCE callback and token-hash email confirmation. For confirmation links that work on another device, use these Supabase email-template destinations:
+- Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+- Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
+
+Configure custom SMTP (or an equivalent Send Email hook) and verify delivery to an operator-owned test inbox. No test email has been sent by the verification scripts. The default Supabase SMTP restricts recipients to organization members, so local token tests do not establish public email delivery. See https://supabase.com/docs/guides/auth/auth-smtp and https://supabase.com/docs/guides/auth/passwords.

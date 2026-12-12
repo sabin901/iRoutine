@@ -127,11 +127,82 @@ try:
             pass
         else:
             raise AssertionError("Authenticated direct workspace writes must be denied")
+        import_payload = {
+            "account_id": account_id,
+            "source": "synthetic-bank",
+            "csv_text": f"external_id,name,date,amount,kind,state\npay-1,Test pay,{today},12.34,income,expected\n",
+        }
+        preview = client.post(
+            "/api/decisions/imports/preview", headers=a, json=import_payload
+        )
+        assert preview.status_code == 200 and preview.json()["added"] == 1
+        assert (
+            client.get("/api/decisions/workspace", headers=a).json()["state"]["events"]
+            == []
+        )
+        imported = preview.json()
+        confirmed = client.put(
+            "/api/decisions/workspace",
+            headers=a,
+            json={"revision": imported["revision"], "state": imported["state"]},
+        )
+        assert confirmed.status_code == 200
+        again = client.post(
+            "/api/decisions/imports/preview", headers=a, json=import_payload
+        )
+        assert (
+            again.status_code == 200
+            and again.json()["added"] == 0
+            and again.json()["skipped"] == 1
+        )
+        reconciled = confirmed.json()
+        event_id = reconciled["state"]["events"][0]["id"]
+        reconciled["state"]["events"][0]["state"] = "actual"
+        reconciled["state"]["events"][0]["amount_cents"] = 1235
+        reconciled = client.put("/api/decisions/workspace", headers=a, json=reconciled)
+        assert reconciled.status_code == 200
+        events = reconciled.json()["state"]["events"]
+        assert (
+            len(events) == 1
+            and events[0]["id"] == event_id
+            and events[0]["amount_cents"] == 1235
+        )
+        changed = client.post(
+            "/api/decisions/imports/preview", headers=a, json=import_payload
+        )
+        assert changed.status_code == 422
+        for user_id, count in ((created[0], 65), (created[1], 1)):
+            supabase.table("transactions").insert(
+                [
+                    {
+                        "user_id": user_id,
+                        "type": "expense",
+                        "amount": 0.10,
+                        "category": "Food",
+                        "date": str(today),
+                    }
+                    for _ in range(count)
+                ]
+            ).execute()
+        summary = client.get(
+            "/api/finances/summary", headers=a, params={"month": str(today)}
+        )
+        assert summary.status_code == 200
+        assert (
+            summary.json()["transaction_count"] == 65
+            and summary.json()["total_expenses"] == 6.5
+        )
+        csv_export = client.get("/api/export", headers=a)
+        assert (
+            csv_export.status_code == 200
+            and "text/csv" in csv_export.headers["content-type"]
+        )
         exported = client.get("/api/account/export", headers=a)
         assert exported.status_code == 200, "Complete account export failed"
         assert (
             exported.json()["data"]["decision_workspaces"][0]["user_id"] == created[0]
         )
+        assert len(exported.json()["data"]["transactions"]) == 65
         deleted = client.delete("/api/account", headers=a)
         assert deleted.status_code == 200, "Disposable account deletion failed"
         assert (
@@ -152,7 +223,7 @@ try:
         )
         created.pop(0)
     print(
-        "PASS: hosted Auth login, ownership isolation, workspace CAS, comparison receipts, stale detection, RLS, export, deletion and cascade."
+        "PASS: hosted Auth login, ownership isolation, workspace CAS, comparison receipts, stale detection, RLS, CSV preview/confirmation/idempotency/reconciliation, 65-row totals, exports, deletion and cascade."
     )
 finally:
     for user_id in created:

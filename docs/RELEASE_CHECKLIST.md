@@ -13,8 +13,8 @@ Updated December 12, 2026. User selected the existing Supabase project after bac
 
 ## Local evidence
 
-- Frontend unit/component tests: 32 passed, including financial account entry and account-local storage isolation.
-- Backend unit/API tests: 31 passed, including independent small-subset calculation reference.
+- Frontend unit/component tests: 35 passed, including password recovery, financial account entry and account-local storage isolation.
+- Backend unit/API tests: 32 passed, including independent small-subset calculation reference.
 - PostgreSQL regression suite: 26 passed, including synthetic backup/restore.
 - Existing Chromium demo flows: 8 passed after framework upgrade.
 - Production build passed with the new decisions and privacy routes. TypeScript passed; lint has no errors but 52 legacy hook/compiler warnings remain. Backend fatal-error lint passed.
@@ -31,7 +31,7 @@ Updated December 12, 2026. User selected the existing Supabase project after bac
    - 202612120003_calendar_helpers.sql
    - 202612120004_product_feedback.sql
 3. Configure backend secrets, exact CORS origin, Vercel public Supabase/API values and Auth redirects. Do not put service credentials in NEXT_PUBLIC values. Keep optional AI disabled until its provider/data handling is reviewed.
-4. Hosted Auth/PostgREST two-account tests and the real-browser financial workflow passed. Still verify email signup/delivery, password recovery, CSV import/reconciliation and >50-row totals through the deployed services. Account deletion was exercised only on disposable test accounts.
+4. Hosted Auth/PostgREST two-account tests and the real-browser financial workflow passed. Hosted CSV preview/confirmation/idempotency/reconciliation, 65-row totals, CSV/JSON exports and recovery-token password updates passed. Browser recovery rejected unauthenticated changes, reused tokens and external redirects. Still verify actual signup/recovery email delivery and repeat checks through the deployed services. Account deletion was exercised only on disposable test accounts.
 5. Desktop/mobile visual inspection and authenticated browser checks passed locally. Repeat smoke checks on the deployed domains; local production builds do not verify hosting configuration.
 6. Confirm operator contact information, production privacy/retention/backup policy, alert routing and service plan suitability. Draft data notice is not a completed policy review.
 7. Review/publish the release branch, run hosted CI, deploy backend/frontend, check /ready, perform production smoke checks and retain a rollback/forward-repair path.
@@ -49,3 +49,10 @@ After backup and migrations, run `backend/venv/bin/python scripts/verify_hosted.
 ## Backup and migration evidence
 
 Private backup directory: `~/.codex/backups/iroutine/20261212T202750Z/`. It contains the archive, roles without passwords, checksum manifest, scoped restore report and migration receipt. Do not commit this directory or expose its Auth data. The database password shared in chat must be rotated; put replacement credentials in a local secret store, not chat.
+
+## December 12 continuation
+
+- Added forgot-password/reset-password pages, PKCE callback and token-hash confirmation routes. The restored photographic login remains intact with a small recovery link.
+- Password recovery was verified with a real disposable Supabase account without sending mail: new password accepted, old password rejected, reused token rejected, anonymous reset disabled, external redirect ignored. All test accounts were deleted.
+- Fixed activity/interruption CSV exports to exhaust response pages. A capped 20-row response test verified 65 unique exported activity rows.
+- Email transport remains unverified. Supabase's built-in SMTP is restricted to team recipients and is not intended for public production use: https://supabase.com/docs/guides/auth/auth-smtp.

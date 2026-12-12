@@ -64,13 +64,13 @@ export default function SignUpPage() {
         password,
         options: {
           data: { name },
-          emailRedirectTo: `${window.location.origin}/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       })
 
       if (signUpError) throw signUpError
 
-      if (data.user) {
+      if (data.user && data.session) {
         await supabase.from('profiles').upsert({
           id: data.user.id,
           name,

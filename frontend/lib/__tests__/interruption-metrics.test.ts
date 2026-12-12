@@ -21,6 +21,11 @@ describe('Interruption Metrics Engine', () => {
     start_time: '2024-01-15T09:00:00Z',
     end_time: '2024-01-15T11:00:00Z',
     note: 'Test work',
+    energy_cost: null,
+    work_type: null,
+    planned_start_time: null,
+    planned_end_time: null,
+    task_id: null,
     created_at: '2024-01-15T09:00:00Z',
   }
 
@@ -39,7 +44,7 @@ describe('Interruption Metrics Engine', () => {
   describe('calculateInterruptionCost', () => {
     it('calculates cost with type and context weights', () => {
       const cost = calculateInterruptionCost(mockInterruption, [mockActivity])
-      
+
       expect(cost.cost_score).toBeGreaterThan(0)
       expect(cost.duration_minutes).toBe(15)
       expect(cost.type_weight).toBe(1.2) // Phone
@@ -51,7 +56,7 @@ describe('Interruption Metrics Engine', () => {
         ...mockInterruption,
         type: 'Social Media',
       }
-      
+
       const cost = calculateInterruptionCost(socialMediaInterruption, [mockActivity])
       expect(cost.type_weight).toBe(1.4)
     })
@@ -61,7 +66,7 @@ describe('Interruption Metrics Engine', () => {
         ...mockInterruption,
         time: '2024-01-15T09:10:00Z', // 10 min into focus session
       }
-      
+
       const cost = calculateInterruptionCost(earlyInterruption, [mockActivity])
       expect(cost.context_weight).toBe(1.3) // Early in focus
     })
@@ -86,7 +91,7 @@ describe('Interruption Metrics Engine', () => {
 
     it('handles empty interruptions', () => {
       const metrics = calculateDailyMetrics([], [mockActivity])
-      
+
       expect(metrics.total_interruptions_count).toBe(0)
       expect(metrics.total_interruptions_minutes).toBe(0)
       expect(metrics.avg_interruption_minutes).toBe(0)
@@ -112,9 +117,9 @@ describe('Interruption Metrics Engine', () => {
       }
 
       const metrics = calculateWeeklyMetrics([interruption], activities, new Date('2024-01-20'))
-      
+
       expect(metrics.avg_recovery_time).toBeGreaterThan(0)
-      expect(metrics.recovery_times.length).toBeGreaterThan(0)
+      expect(metrics.recovery_times?.length).toBeGreaterThan(0)
     })
 
     it('calculates duration distribution', () => {
@@ -127,12 +132,12 @@ describe('Interruption Metrics Engine', () => {
       ]
 
       const metrics = calculateWeeklyMetrics(interruptions, [], new Date('2024-01-20'))
-      
-      expect(metrics.interruption_duration_distribution['0-5']).toBe(1)
-      expect(metrics.interruption_duration_distribution['5-15']).toBe(1)
-      expect(metrics.interruption_duration_distribution['15-30']).toBe(1)
-      expect(metrics.interruption_duration_distribution['30-60']).toBe(1)
-      expect(metrics.interruption_duration_distribution['60+']).toBe(1)
+
+      expect(metrics.interruption_duration_distribution?.['0-5']).toBe(1)
+      expect(metrics.interruption_duration_distribution?.['5-15']).toBe(1)
+      expect(metrics.interruption_duration_distribution?.['15-30']).toBe(1)
+      expect(metrics.interruption_duration_distribution?.['30-60']).toBe(1)
+      expect(metrics.interruption_duration_distribution?.['60+']).toBe(1)
     })
   })
 
@@ -145,7 +150,7 @@ describe('Interruption Metrics Engine', () => {
       }
 
       const quality = calculateFocusQuality(activity, [])
-      
+
       expect(quality.quality_score).toBeGreaterThanOrEqual(100)
       expect(quality.uninterrupted_minutes).toBe(60)
       expect(quality.interruptions_count).toBe(0)
@@ -160,7 +165,7 @@ describe('Interruption Metrics Engine', () => {
       }
 
       const quality = calculateFocusQuality(mockActivity, [interruption])
-      
+
       expect(quality.quality_score).toBeLessThan(100)
       expect(quality.interruptions_count).toBe(1)
     })
@@ -173,7 +178,7 @@ describe('Interruption Metrics Engine', () => {
       }
 
       const quality = calculateFocusQuality(longActivity, [])
-      
+
       expect(quality.bonus_for_long_session).toBeGreaterThan(0)
     })
   })
@@ -187,7 +192,7 @@ describe('Interruption Metrics Engine', () => {
       ]
 
       const drivers = getTopCostDrivers(interruptions, [mockActivity], 2)
-      
+
       expect(drivers.length).toBe(2)
       expect(drivers[0].total_cost).toBeGreaterThanOrEqual(drivers[1].total_cost)
     })
@@ -199,7 +204,7 @@ describe('Interruption Metrics Engine', () => {
       ]
 
       const drivers = getTopCostDrivers(interruptions, [mockActivity], 1)
-      
+
       expect(drivers[0].count).toBe(2)
       expect(drivers[0].avg_cost).toBeGreaterThan(0)
     })

@@ -4,6 +4,8 @@ A personal wellness analytics dashboard that connects daily activity, planning, 
 
 Live demo: [i-routine.vercel.app](https://i-routine.vercel.app)
 
+Development roadmap: [phases and acceptance gates](docs/PHASES.md). The trust foundation and a bounded deadline-forecast/action-comparison workflow are implemented locally; production acceptance and rollout remain pending. See [release readiness](docs/RELEASE_CHECKLIST.md). See the [deployment guide](docs/DEPLOYMENT.md) for Supabase migrations and Vercel settings.
+
 ## Why it exists
 
 Most productivity tools track tasks. iRoutine tracks the day around the tasks: focus blocks, energy dips, interruptions, spending drift, habits, goals, and reflection. The result is a practical dashboard that helps a user understand what happened today and what to adjust tomorrow.
@@ -35,7 +37,7 @@ Most productivity tools track tasks. iRoutine tracks the day around the tasks: f
 
 ### Requirements
 
-- Node.js 18.17+
+- The frontend package currently declares Node.js 20.x; runtime/dependency modernization is tracked in M0B
 - Python 3.11+
 - Supabase project for production data
 
@@ -87,13 +89,14 @@ SUPABASE_ANON_KEY=your-anon-key
 CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000
 ```
 
-Run `backend/database/complete_schema.sql` in the Supabase SQL editor before using real accounts.
+For a new PostgreSQL 15+ Supabase database, run `backend/database/complete_schema.sql`. For an existing installation, apply the ordered migrations using the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Test Commands
 
 ```bash
 cd frontend
 npm run lint
+npm run typecheck
 npm run test
 npm run build
 npm run test:e2e
@@ -108,15 +111,14 @@ python -m pytest
 
 ### Pre-deploy checklist
 
-1. Run `npm run lint`, `npm run test`, `npm run build`, and `npm run test:e2e` in `frontend/`.
+1. Run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, and `npm run test:e2e` in `frontend/`.
 2. Run `python -m pytest` in `backend/`.
-3. Apply `backend/database/complete_schema.sql` in Supabase if you use production auth.
+3. Follow the [Supabase migration preflight and verification](docs/DEPLOYMENT.md); use the full schema only for a new installation.
 4. Point `NEXT_PUBLIC_API_URL` at your deployed API URL (not `localhost`).
 
 ### Frontend (Vercel)
 
-- Create a Vercel project from this repo and keep the **repository root** as the project root (the root `vercel.json` runs install/build inside `frontend/`).
-- Alternatively, set Vercel **Root Directory** to `frontend` and use default Next.js build settings; then you can ignore the root `vercel.json` or remove it for that project.
+- Set Vercel **Root Directory** to `frontend` and use the Next.js preset, `npm ci` install command and `npm run build` build command. The root `vercel.json` does not configure a frontend-subdirectory install/build.
 - Add environment variables from `frontend/.env.example` (production values for Supabase and `NEXT_PUBLIC_API_URL`).
 
 ### Backend (Render or similar)

@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Clipboard, Download, Mail, Plus, Users } from 'lucide-react'
 import { getActivationState } from '@/lib/demo-data'
@@ -87,11 +89,6 @@ export function BetaLaunchPanel() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
 
-  useEffect(() => {
-    setTesters(loadTesters())
-    setReady(true)
-  }, [])
-
   const metrics = useMemo(() => {
     const target = 20
     const activated = testers.filter(tester => tester.status === 'activated' || tester.status === 'retained').length
@@ -165,6 +162,15 @@ export function BetaLaunchPanel() {
     anchor.click()
     URL.revokeObjectURL(url)
   }
+
+
+  useEffect(() => {
+    setTesters(loadTesters())
+    setReady(true)
+  }, [])
+
+
+  if (!isDemoMode()) return <p className="text-sm text-slate-600">These sample-workspace tools are available in the demo. Use the CSV export above for your account data.</p>
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">

@@ -1,5 +1,7 @@
 'use client'
 
+import { useWorkspaceStorage } from './demo-workspace-provider'
+
 import { useState, useEffect } from 'react'
 import { format, isToday, parseISO } from 'date-fns'
 import type { DailyPlan, PlannedActivity, ActivityCategory } from '@/lib/types'
@@ -16,6 +18,7 @@ const categories: ActivityCategory[] = [
 ]
 
 export function DailyPlanComponent() {
+  const workspaceStorage = useWorkspaceStorage()
   const [plan, setPlan] = useState<DailyPlan | null>(null)
   const [newGoal, setNewGoal] = useState('')
   const [plannedHours, setPlannedHours] = useState(6)
@@ -29,12 +32,9 @@ export function DailyPlanComponent() {
   })
 
   const today = format(new Date(), 'yyyy-MM-dd')
-  useEffect(() => {
-    loadTodayPlan()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadTodayPlan = () => {
-    const plans = JSON.parse(localStorage.getItem('routine_daily_plans') || '[]')
+  function loadTodayPlan() {
+    const plans = JSON.parse(workspaceStorage.getItem('routine_daily_plans') || '[]')
     const todayPlan = plans.find((p: DailyPlan) => p.date === today)
     if (todayPlan) {
       setPlan(todayPlan)
@@ -43,23 +43,23 @@ export function DailyPlanComponent() {
   }
 
   const savePlan = (updatedPlan: DailyPlan) => {
-    const plans = JSON.parse(localStorage.getItem('routine_daily_plans') || '[]')
+    const plans = JSON.parse(workspaceStorage.getItem('routine_daily_plans') || '[]')
     const existingIndex = plans.findIndex((p: DailyPlan) => p.date === today)
-    
+
     if (existingIndex >= 0) {
       plans[existingIndex] = updatedPlan
     } else {
       plans.push(updatedPlan)
     }
-    
-    localStorage.setItem('routine_daily_plans', JSON.stringify(plans))
+
+    workspaceStorage.setItem('routine_daily_plans', JSON.stringify(plans))
     setPlan(updatedPlan)
   }
 
   const addGoal = () => {
     if (!newGoal.trim()) return
-    
-    const updatedPlan: DailyPlan = plan || {
+
+    const updatedPlan: DailyPlan = plan ? { ...plan, goals: [...plan.goals], planned_activities: [...plan.planned_activities] } : {
       id: Date.now().toString(),
       date: today,
       goals: [],
@@ -67,7 +67,7 @@ export function DailyPlanComponent() {
       planned_activities: [],
       created_at: new Date().toISOString(),
     }
-    
+
     updatedPlan.goals.push(newGoal.trim())
     savePlan(updatedPlan)
     setNewGoal('')
@@ -75,30 +75,30 @@ export function DailyPlanComponent() {
 
   const removeGoal = (index: number) => {
     if (!plan) return
-    const updatedPlan = { ...plan }
+    const updatedPlan = { ...plan, goals: [...plan.goals], planned_activities: [...plan.planned_activities] }
     updatedPlan.goals.splice(index, 1)
     savePlan(updatedPlan)
   }
 
   const toggleGoalComplete = (index: number) => {
     // Store completed goals separately for tracking
-    const completed = JSON.parse(localStorage.getItem('routine_completed_goals') || '{}')
+    const completed = JSON.parse(workspaceStorage.getItem('routine_completed_goals') || '{}')
     const key = `${today}-${index}`
     completed[key] = !completed[key]
-    localStorage.setItem('routine_completed_goals', JSON.stringify(completed))
+    workspaceStorage.setItem('routine_completed_goals', JSON.stringify(completed))
     // Force re-render
     loadTodayPlan()
   }
 
   const isGoalCompleted = (index: number) => {
-    const completed = JSON.parse(localStorage.getItem('routine_completed_goals') || '{}')
+    const completed = JSON.parse(workspaceStorage.getItem('routine_completed_goals') || '{}')
     return completed[`${today}-${index}`] || false
   }
 
   const addPlannedActivity = () => {
     if (!newActivity.description?.trim() || !newActivity.planned_start || !newActivity.planned_end) return
-    
-    const updatedPlan: DailyPlan = plan || {
+
+    const updatedPlan: DailyPlan = plan ? { ...plan, goals: [...plan.goals], planned_activities: [...plan.planned_activities] } : {
       id: Date.now().toString(),
       date: today,
       goals: [],
@@ -106,7 +106,7 @@ export function DailyPlanComponent() {
       planned_activities: [],
       created_at: new Date().toISOString(),
     }
-    
+
     updatedPlan.planned_activities.push({
       id: Date.now().toString(),
       description: newActivity.description,
@@ -115,7 +115,7 @@ export function DailyPlanComponent() {
       planned_end: newActivity.planned_end,
       priority: newActivity.priority!,
     })
-    
+
     savePlan(updatedPlan)
     setNewActivity({
       description: '',
@@ -129,13 +129,13 @@ export function DailyPlanComponent() {
 
   const removePlannedActivity = (id: string) => {
     if (!plan) return
-    const updatedPlan = { ...plan }
+    const updatedPlan = { ...plan, goals: [...plan.goals], planned_activities: [...plan.planned_activities] }
     updatedPlan.planned_activities = updatedPlan.planned_activities.filter(a => a.id !== id)
     savePlan(updatedPlan)
   }
 
   const updatePlannedHours = (hours: number) => {
-    const updatedPlan: DailyPlan = plan || {
+    const updatedPlan: DailyPlan = plan ? { ...plan, goals: [...plan.goals], planned_activities: [...plan.planned_activities] } : {
       id: Date.now().toString(),
       date: today,
       goals: [],
@@ -150,13 +150,18 @@ export function DailyPlanComponent() {
   const completedGoalsCount = plan?.goals.filter((_, i) => isGoalCompleted(i)).length || 0
   const totalGoals = plan?.goals.length || 0
 
+  useEffect(() => {
+    loadTodayPlan()
+  }, [])
+
+
   return (
     <div className="card p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Today&apos;s Plan</h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            {totalGoals > 0 ? `${completedGoalsCount}/${totalGoals} goals` : 'Set your intentions'}
+            {totalGoals > 0 ? `${completedGoalsCount}/${totalGoals} goals` : 'Set your intentions • saved on this browser'}
           </p>
         </div>
       </div>

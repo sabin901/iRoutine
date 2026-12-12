@@ -17,7 +17,6 @@ from app.routers import activities, analytics, cross_domain, energy, export
 from app.routers import feedback, finances, insights
 from app.routers import interruptions, planner, reflections
 
-
 USER_ID = "00000000-0000-0000-0000-000000000001"
 
 
@@ -393,3 +392,74 @@ def test_cross_domain_and_export_routes(monkeypatch):
     assert len(task_correlation) >= 1
     assert any(item.type == "focus_quality" for item in generated_insights)
     assert response.media_type == "text/csv"
+
+
+def test_explicit_daily_dates():
+    import pytest
+    from pydantic import ValidationError
+
+    for model, fields in [
+        (energy.EnergyLogCreate, {"energy_level": 3, "stress_level": 2}),
+        (reflections.DailyReflectionCreate, {}),
+    ]:
+        assert model(date="2028-02-29", **fields).date == date(2028, 2, 29)
+        assert model(**fields).date is None
+        with pytest.raises(ValidationError):
+            model(date="2026-02-29", **fields)
+
+
+def test_summary_normalizes_month_end_and_exhausts_pages(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.core.auth import get_current_user
+    from main import app
+
+    calls = []
+
+    class MonthQuery:
+        def __init__(self, table):
+            self.table = table
+            self.offset = 0
+
+        def select(self, *_):
+            return self
+
+        def eq(self, key, value):
+            calls.append((key, value))
+            return self
+
+        def gte(self, key, value):
+            calls.append(("gte", value))
+            return self
+
+        def lt(self, key, value):
+            calls.append(("lt", value))
+            return self
+
+        def order(self, *_):
+            return self
+
+        def range(self, start, end):
+            self.offset = start
+            return self
+
+        def execute(self):
+            if self.table == "budgets":
+                return SimpleNamespace(data=[])
+            rows = [
+                {"type": "expense", "category": "Food", "amount": "0.10"}
+                for _ in range(65)
+            ]
+            return SimpleNamespace(data=rows[self.offset : self.offset + 20])
+
+    monkeypatch.setattr(finances, "supabase", SimpleNamespace(table=MonthQuery))
+    app.dependency_overrides[get_current_user] = lambda: USER_ID
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/finances/summary?month=2026-12-31")
+            assert response.status_code == 200, response.text
+            assert response.json()["transaction_count"] == 65
+            assert response.json()["total_expenses"] == 6.5
+            assert ("gte", "2026-12-01") in calls and ("lt", "2027-01-01") in calls
+            assert ("user_id", USER_ID) in calls
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)

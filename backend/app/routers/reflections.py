@@ -4,7 +4,7 @@ Daily, Weekly, and Monthly Reflection endpoints
 
 from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel
-from datetime import datetime, date, timedelta
+from datetime import datetime, date as Date, timedelta
 from typing import Optional, List
 from app.core.auth import get_current_user
 from app.core.database import supabase
@@ -17,7 +17,7 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Daily Reflection Models
 class DailyReflectionCreate(BaseModel):
-    date: Optional[date] = None
+    date: Optional[Date] = None
     what_worked: Optional[str] = None
     what_didnt: Optional[str] = None
     why: Optional[str] = None
@@ -38,7 +38,7 @@ class DailyReflectionResponse(BaseModel):
 
 # Weekly Reflection Models
 class WeeklyReflectionCreate(BaseModel):
-    week_start: Optional[date] = None
+    week_start: Optional[Date] = None
     time_vs_plan: Optional[str] = None
     money_vs_budget: Optional[str] = None
     energy_vs_workload: Optional[str] = None
@@ -59,7 +59,7 @@ class WeeklyReflectionResponse(BaseModel):
 
 # Monthly Reflection Models
 class MonthlyReflectionCreate(BaseModel):
-    month: Optional[date] = None
+    month: Optional[Date] = None
     trends: Optional[str] = None
     stability: Optional[str] = None
     burnout_signals: Optional[str] = None
@@ -78,15 +78,15 @@ class MonthlyReflectionResponse(BaseModel):
     updated_at: str
 
 
-def get_week_start(d: date) -> date:
+def get_week_start(d: Date) -> Date:
     """Get Monday of the week for a given date."""
     days_since_monday = d.weekday()
     return d - timedelta(days=days_since_monday)
 
 
-def get_month_start(d: date) -> date:
+def get_month_start(d: Date) -> Date:
     """Get first day of month."""
-    return date(d.year, d.month, 1)
+    return Date(d.year, d.month, 1)
 
 
 # Daily Reflection Endpoints
@@ -99,7 +99,7 @@ async def create_daily_reflection(
 ):
     """Create or update daily reflection."""
     try:
-        reflection_date = reflection.date or date.today()
+        reflection_date = reflection.date or Date.today()
 
         existing = (
             supabase.table("daily_reflections")
@@ -181,7 +181,7 @@ async def get_today_reflection(
             supabase.table("daily_reflections")
             .select("*")
             .eq("user_id", user_id)
-            .eq("date", date.today().isoformat())
+            .eq("date", Date.today().isoformat())
             .execute()
         )
 
@@ -204,7 +204,7 @@ async def create_weekly_reflection(
 ):
     """Create or update weekly reflection."""
     try:
-        week_start = reflection.week_start or get_week_start(date.today())
+        week_start = reflection.week_start or get_week_start(Date.today())
 
         existing = (
             supabase.table("weekly_reflections")
@@ -283,7 +283,7 @@ async def create_monthly_reflection(
 ):
     """Create or update monthly reflection."""
     try:
-        month_start = reflection.month or get_month_start(date.today())
+        month_start = reflection.month or get_month_start(Date.today())
 
         existing = (
             supabase.table("monthly_reflections")

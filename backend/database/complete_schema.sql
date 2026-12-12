@@ -1,10 +1,10 @@
 -- =============================================
 -- PERSONAL LIFE OPERATING SYSTEM - COMPLETE SCHEMA
 -- =============================================
--- Run this in Supabase SQL Editor
+-- PostgreSQL 15+; run in Supabase SQL Editor for a NEW installation.
 -- This creates ALL tables, policies, functions, and views
 -- Safe to run multiple times (uses IF EXISTS / IF NOT EXISTS)
--- Handles both new installations and upgrades from old schema
+-- Existing installations: use the ordered files in database/migrations/.
 -- =============================================
 
 -- Enable UUID extension
@@ -296,6 +296,33 @@ CREATE TABLE IF NOT EXISTS habit_logs (
     UNIQUE(habit_id, date)
 );
 
+-- Habit ownership invariant (also applied by migration 202612090001).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.habit_logs l
+        JOIN public.habits h ON h.id = l.habit_id
+        WHERE l.user_id <> h.user_id
+    ) THEN
+        RAISE EXCEPTION 'Found cross-owner habit logs; review and repair ownership before retrying';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.habits'::regclass AND conname = 'habits_id_user_id_key'
+    ) THEN
+        ALTER TABLE public.habits ADD CONSTRAINT habits_id_user_id_key UNIQUE (id, user_id);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.habit_logs'::regclass AND conname = 'habit_logs_habit_owner_fkey'
+    ) THEN
+        ALTER TABLE public.habit_logs ADD CONSTRAINT habit_logs_habit_owner_fkey
+            FOREIGN KEY (habit_id, user_id) REFERENCES public.habits (id, user_id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
 -- =============================================
 -- ENERGY & MOOD TRACKING
 -- =============================================
@@ -438,7 +465,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION get_week_start(input_date DATE)
 RETURNS DATE AS $$
 BEGIN
-    RETURN input_date - (EXTRACT(DOW FROM input_date)::INTEGER - 1);
+    RETURN input_date - (EXTRACT(ISODOW FROM input_date)::INTEGER - 1);
 END;
 $$ LANGUAGE plpgsql IMMUTABLE;
 
@@ -479,7 +506,7 @@ BEGIN
     ON CONFLICT (id) DO NOTHING;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Trigger to auto-create profile
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
@@ -785,21 +812,36 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON monthly_reflections TO authenticated;
 -- CROSS-DOMAIN VIEWS (for analytics)
 -- =============================================
 
-CREATE OR REPLACE VIEW time_money_correlation AS
-SELECT 
+CREATE OR REPLACE VIEW public.time_money_correlation WITH (security_invoker = true) AS
+WITH activity_totals AS (
+    SELECT user_id, DATE(start_time) AS date, COUNT(*) AS activity_count,
+        SUM(EXTRACT(EPOCH FROM (end_time - start_time))/3600) AS total_hours
+    FROM public.activities
+    GROUP BY user_id, DATE(start_time)
+), interruption_totals AS (
+    SELECT user_id, DATE(time) AS date, COUNT(*) AS interruption_count
+    FROM public.interruptions
+    GROUP BY user_id, DATE(time)
+), transaction_totals AS (
+    SELECT user_id, date,
+        SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS daily_expenses,
+        SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS daily_income
+    FROM public.transactions
+    GROUP BY user_id, date
+)
+SELECT
     a.user_id,
-    DATE(a.start_time) as date,
-    COUNT(DISTINCT a.id) as activity_count,
-    SUM(EXTRACT(EPOCH FROM (a.end_time - a.start_time))/3600) as total_hours,
-    COUNT(DISTINCT i.id) as interruption_count,
-    COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) as daily_expenses,
-    COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) as daily_income
-FROM activities a
-LEFT JOIN interruptions i ON i.user_id = a.user_id AND DATE(i.time) = DATE(a.start_time)
-LEFT JOIN transactions t ON t.user_id = a.user_id AND t.date = DATE(a.start_time)
-GROUP BY a.user_id, DATE(a.start_time);
+    a.date,
+    a.activity_count,
+    a.total_hours,
+    COALESCE(i.interruption_count, 0::bigint) AS interruption_count,
+    COALESCE(t.daily_expenses, 0) AS daily_expenses,
+    COALESCE(t.daily_income, 0) AS daily_income
+FROM activity_totals a
+LEFT JOIN interruption_totals i ON i.user_id = a.user_id AND i.date = a.date
+LEFT JOIN transaction_totals t ON t.user_id = a.user_id AND t.date = a.date;
 
-CREATE OR REPLACE VIEW energy_spending_correlation AS
+CREATE OR REPLACE VIEW public.energy_spending_correlation WITH (security_invoker = true) AS
 SELECT 
     e.user_id,
     e.date,
@@ -807,11 +849,11 @@ SELECT
     e.stress_level,
     COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) as daily_expenses,
     COUNT(CASE WHEN t.type = 'expense' THEN 1 END) as expense_count
-FROM energy_logs e
-LEFT JOIN transactions t ON t.user_id = e.user_id AND t.date = e.date
+FROM public.energy_logs e
+LEFT JOIN public.transactions t ON t.user_id = e.user_id AND t.date = e.date
 GROUP BY e.user_id, e.date, e.energy_level, e.stress_level;
 
-CREATE OR REPLACE VIEW interruption_task_correlation AS
+CREATE OR REPLACE VIEW public.interruption_task_correlation WITH (security_invoker = true) AS
 SELECT 
     t.user_id,
     DATE(t.due_date) as task_date,
@@ -819,8 +861,8 @@ SELECT
     COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.id END) as completed_tasks,
     COUNT(DISTINCT i.id) as interruption_count,
     ROUND(COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.id END)::numeric / NULLIF(COUNT(DISTINCT t.id), 0) * 100, 1) as completion_rate
-FROM tasks t
-LEFT JOIN interruptions i ON i.user_id = t.user_id AND DATE(i.time) = DATE(t.due_date)
+FROM public.tasks t
+LEFT JOIN public.interruptions i ON i.user_id = t.user_id AND DATE(i.time) = DATE(t.due_date)
 WHERE t.due_date IS NOT NULL
 GROUP BY t.user_id, DATE(t.due_date);
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { InterruptionType } from '@/lib/types'
@@ -62,15 +64,14 @@ export function InterruptionForm() {
     setSuccess(false)
 
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const interruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const startTimeObj = new Date(time)
         const endTimeObj = new Date(endTime)
         const calculatedDuration = Math.round((endTimeObj.getTime() - startTimeObj.getTime()) / 1000 / 60)
-        
+
         interruptions.push({
           id: Date.now().toString(),
           user_id: 'demo-user',

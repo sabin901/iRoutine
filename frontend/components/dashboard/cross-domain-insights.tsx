@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useState, useEffect } from 'react'
 import { Activity, DollarSign, Zap } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, Area, AreaChart } from 'recharts'
@@ -91,21 +93,17 @@ export function CrossDomainInsights() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Load all cross-domain data in parallel for better performance
    * Uses Promise.all to fetch all endpoints simultaneously
    */
-  const loadData = async () => {
+  async function loadData() {
     try {
       setLoading(true)
       setError(null)
 
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
+      const isPlaceholder = isDemoMode()
 
       if (isPlaceholder) {
         const demo = buildDemoCrossDomainData()
@@ -114,13 +112,13 @@ export function CrossDomainInsights() {
         setInsights(demo.insights)
         return
       }
-      
+
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return
 
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
       const headers = { 'Authorization': `Bearer ${session.access_token}` }
-      
+
       // Load all data in parallel for better performance
       const [timeMoneyRes, energySpendingRes, insightsRes] = await Promise.all([
         fetch(`${API_URL}/api/cross-domain/time-money?days=30`, { headers }),
@@ -145,6 +143,11 @@ export function CrossDomainInsights() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -195,7 +198,7 @@ export function CrossDomainInsights() {
               task_completion: 'bg-sky-500',
             }
             const accent = accentConfig[insight.type as keyof typeof accentConfig] || accentConfig.focus_quality
-            
+
             return (
               <div
                 key={idx}
@@ -209,7 +212,7 @@ export function CrossDomainInsights() {
                     <p className="text-sm text-slate-500 leading-relaxed">{insight.description}</p>
                   </div>
                 </div>
-                
+
                 {insight.recommendation && (
                   <div className="mt-4 p-4 bg-slate-100/50 rounded-xl border border-slate-200">
                     <div className="flex items-start gap-3">
@@ -294,24 +297,24 @@ export function CrossDomainInsights() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#404040" opacity={0.5} />
-                <XAxis 
-                  dataKey="date" 
-                  stroke="#a3a3a3" 
+                <XAxis
+                  dataKey="date"
+                  stroke="#a3a3a3"
                   fontSize={12}
                   tick={{ fill: '#a3a3a3' }}
                 />
-                <YAxis 
-                  yAxisId="left" 
-                  stroke="#10b981" 
+                <YAxis
+                  yAxisId="left"
+                  stroke="#10b981"
                   fontSize={12}
                   tick={{ fill: '#10b981' }}
                   domain={[0, 5]}
                   label={{ value: 'Energy Level', angle: -90, position: 'insideLeft', fill: '#10b981' }}
                 />
-                <YAxis 
-                  yAxisId="right" 
-                  orientation="right" 
-                  stroke="#ef4444" 
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  stroke="#ef4444"
                   fontSize={12}
                   tick={{ fill: '#ef4444' }}
                   label={{ value: 'Expenses ($)', angle: 90, position: 'insideRight', fill: '#ef4444' }}
@@ -326,17 +329,17 @@ export function CrossDomainInsights() {
                   }}
                 />
                 <Legend wrapperStyle={{ paddingTop: '20px' }} />
-                <Bar 
-                  yAxisId="left" 
-                  dataKey="energy" 
-                  fill="url(#colorEnergy)" 
+                <Bar
+                  yAxisId="left"
+                  dataKey="energy"
+                  fill="url(#colorEnergy)"
                   name="Energy Level"
                   radius={[8, 8, 0, 0]}
                 />
-                <Bar 
-                  yAxisId="right" 
-                  dataKey="expenses" 
-                  fill="url(#colorExpensesBar)" 
+                <Bar
+                  yAxisId="right"
+                  dataKey="expenses"
+                  fill="url(#colorExpensesBar)"
                   name="Expenses ($)"
                   radius={[8, 8, 0, 0]}
                 />

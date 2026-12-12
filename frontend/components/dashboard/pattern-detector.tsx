@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -11,30 +13,26 @@ export function PatternDetector() {
   const [interruptions, setInterruptions] = useState<Interruption[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const weekStart = startOfDay(subDays(new Date(), 14))
-        
+
         const recentActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= weekStart
         })
-        
+
         const recentInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= weekStart
         })
-        
+
         setActivities(recentActivities)
         setInterruptions(recentInterruptions)
         return
@@ -65,6 +63,11 @@ export function PatternDetector() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -154,7 +157,7 @@ export function PatternDetector() {
                       {pattern.pattern}
                     </h3>
                     <span className={`text-xs px-2 py-0.5 rounded-full ${colors.badge}`}>
-                      {pattern.confidence}% confidence
+                      Pattern from your logs
                     </span>
                   </div>
                   <p className={`text-sm ${colors.subtext} mb-2`}>

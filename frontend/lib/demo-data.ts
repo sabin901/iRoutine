@@ -241,34 +241,12 @@ export function seedDemoWorkspace() {
 export function ensureDemoWorkspaceSeeded() {
   if (typeof window === 'undefined') return
 
-  // Reseed when any required collection is missing or the sample schema changes.
-  const requiredCollections = [
-    'routine_activities',
-    'routine_interruptions',
-    'routine_daily_plans',
-    'routine_transactions',
-    'routine_budgets',
-    'routine_savings_goals',
-    'routine_tasks',
-    'routine_goals',
-    'routine_habits',
-    'routine_habit_logs',
-    'routine_energy_logs',
-    'routine_daily_reflections',
-  ]
+  // Empty or older collections can contain intentional user edits. Only seed a
+  // workspace with no existing demo records; schema changes must not reset it.
+  const initialized = localStorage.getItem('routine_demo_seeded_version') !== null
+  const hasExistingRecords = Object.keys(localStorage).some(key => key.startsWith('routine_'))
+  if (!initialized && !hasExistingRecords) seedDemoWorkspace()
 
-  const hasCompleteDemo = requiredCollections.every(key => {
-    try {
-      const value = JSON.parse(localStorage.getItem(key) || '[]')
-      return Array.isArray(value) && value.length > 0
-    } catch {
-      return false
-    }
-  })
-
-  if (!hasCompleteDemo || localStorage.getItem('routine_demo_seeded_version') !== '3') {
-    seedDemoWorkspace()
-  }
 }
 
 export function clearDemoWorkspace() {

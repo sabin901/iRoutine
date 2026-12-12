@@ -1,8 +1,8 @@
 'use client'
 
 import { lazy, Suspense } from 'react'
-import { BarChart3, CheckCircle2 } from 'lucide-react'
-import { InsightStrip, PageHeader } from '@/components/dashboard/section-shell'
+import { BarChart3 } from 'lucide-react'
+import { PageHeader } from '@/components/dashboard/section-shell'
 
 // Lazy load components for better performance
 const InsightSection = lazy(() => import('@/components/dashboard/insight-section').then(m => ({ default: m.InsightSection })))
@@ -51,42 +51,14 @@ export default function InsightsPage() {
       <PageHeader
         icon={BarChart3}
         section="Insights"
-        title="Advanced Insights"
-        description="Discover the patterns that connect time, money, energy, focus, interruptions, and weekly momentum."
-        action={
-          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span className="text-sm font-medium text-emerald-800">Analysis ready</span>
-          </div>
-        }
-      >
-        <InsightStrip
-          items={[
-            { label: 'Explainable', value: 'Every insight is based on visible activity and interruption math', tone: 'sky' },
-            { label: 'Cross-domain', value: 'Compare focus, spending, energy, and completion together', tone: 'emerald' },
-            { label: 'Weekly rhythm', value: 'See what changed before small drift becomes a trend', tone: 'amber' },
-            { label: 'Actionable', value: 'Recommendations point to concrete behavior changes', tone: 'slate' },
-          ]}
-        />
-      </PageHeader>
-
-      <div className="animate-slide-up">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <LocalLlmInsights />
-        </Suspense>
-      </div>
+        title="Your insights"
+        description="Look back, notice a pattern, and decide what to try next."
+      />
 
       {/* Insight section – EVENTS + NEWS style (dark, modern) */}
       <div className="animate-slide-up">
         <Suspense fallback={<LoadingSkeletonDark />}>
           <InsightSection />
-        </Suspense>
-      </div>
-
-      {/* Cross-Domain Insights - Top Priority with Lazy Loading */}
-      <div className="animate-slide-up">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <CrossDomainInsights />
         </Suspense>
       </div>
 
@@ -97,55 +69,66 @@ export default function InsightsPage() {
         </Suspense>
       </div>
 
-      {/* What Changed This Week */}
-      <div className="animate-slide-up">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <WhatChangedThisWeek />
-        </Suspense>
-      </div>
-
-      {/* Pattern detection */}
-      <div className="animate-slide-up">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <PatternDetector />
-        </Suspense>
-      </div>
-
-      {/* Productivity Curve */}
-      <div className="animate-slide-up">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <ProductivityCurve />
-        </Suspense>
-      </div>
-
-      {/* Heatmaps Section */}
-      <div className="space-y-6 animate-slide-up">
-        <div className="grid gap-6 lg:grid-cols-2">
+      <details className="card p-5">
+        <summary className="font-medium text-slate-700">Explore trends & detailed charts</summary>
+        <div className="mt-6 space-y-6">
           <Suspense fallback={<LoadingSkeleton />}>
-            <FocusHeatmap />
+            <CrossDomainInsights />
           </Suspense>
           <Suspense fallback={<LoadingSkeleton />}>
-            <InterruptionHeatmap />
+            <LocalLlmInsights />
           </Suspense>
+          {/* What Changed This Week */}
+          <div className="animate-slide-up">
+            <Suspense fallback={<LoadingSkeleton />}>
+              <WhatChangedThisWeek />
+            </Suspense>
+          </div>
+
+          {/* Pattern detection */}
+          <div className="animate-slide-up">
+            <Suspense fallback={<LoadingSkeleton />}>
+              <PatternDetector />
+            </Suspense>
+          </div>
+
+          {/* Productivity Curve */}
+          <div className="animate-slide-up">
+            <Suspense fallback={<LoadingSkeleton />}>
+              <ProductivityCurve />
+            </Suspense>
+          </div>
+
+          {/* Heatmaps Section */}
+          <div className="space-y-6 animate-slide-up">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Suspense fallback={<LoadingSkeleton />}>
+                <FocusHeatmap />
+              </Suspense>
+              <Suspense fallback={<LoadingSkeleton />}>
+                <InterruptionHeatmap />
+              </Suspense>
+            </div>
+          </div>
+
+          {/* Main Grid */}
+          <div className="grid gap-6 lg:grid-cols-3 animate-slide-up">
+            <div className="lg:col-span-2 space-y-6">
+              <Suspense fallback={<LoadingSkeleton />}>
+                <WeeklyInsights />
+              </Suspense>
+              <Suspense fallback={<LoadingSkeleton />}>
+                <CategoryBreakdown />
+              </Suspense>
+            </div>
+            <div>
+              <Suspense fallback={<LoadingSkeleton />}>
+                <InsightsPanel />
+              </Suspense>
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid gap-6 lg:grid-cols-3 animate-slide-up">
-        <div className="lg:col-span-2 space-y-6">
-          <Suspense fallback={<LoadingSkeleton />}>
-            <WeeklyInsights />
-          </Suspense>
-          <Suspense fallback={<LoadingSkeleton />}>
-            <CategoryBreakdown />
-          </Suspense>
-        </div>
-        <div>
-          <Suspense fallback={<LoadingSkeleton />}>
-            <InsightsPanel />
-          </Suspense>
-        </div>
-      </div>
+      </details>
     </div>
   )
 }

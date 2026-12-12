@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Interruption, Activity } from '@/lib/types'
@@ -20,19 +22,15 @@ export function WhatChangedThisWeek() {
   const [loading, setLoading] = useState(true)
   const [comparison, setComparison] = useState<WeekComparison | null>(null)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
-        
+
         setInterruptions(storedInterruptions)
         setActivities(storedActivities)
         calculateComparison(storedInterruptions, storedActivities)
@@ -156,7 +154,7 @@ export function WhatChangedThisWeek() {
 
     // Generate suggestion
     let suggestion = 'Keep tracking to see more patterns.'
-    
+
     if (increase > 30) {
       suggestion = 'Interruptions increased significantly. Consider blocking time for deep work or identifying the main sources.'
     } else if (increase < -30) {
@@ -176,6 +174,11 @@ export function WhatChangedThisWeek() {
       suggestion,
     })
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (

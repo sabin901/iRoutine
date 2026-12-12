@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState, useMemo } from 'react'
 import { apiRequest } from '@/lib/api'
 import type { Insight, Interruption, Activity } from '@/lib/types'
@@ -12,27 +14,22 @@ export function InsightsPanel() {
   const [activities, setActivities] = useState<Activity[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    loadInsights()
-  }, [])
-
-  const loadInsights = async () => {
+  async function loadInsights() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
-        
+
         setActivities(storedActivities)
         setInterruptions(storedInterruptions)
-        
+
         if (storedActivities.length === 0) {
           setInsights(null)
           return
         }
-        
+
         // Calculate peak focus window
         const hourFocus: Record<number, number> = {}
         storedActivities.forEach((a: any) => {
@@ -43,12 +40,12 @@ export function InsightsPanel() {
             hourFocus[hour] = (hourFocus[hour] || 0) + duration
           }
         })
-        
+
         const peakHour = (Object.entries(hourFocus) as [string, number][]).reduce((a, b) =>
           hourFocus[parseInt(a[0])] > hourFocus[parseInt(b[0])] ? a : b, ['0', 0])[0]
         const nextHour = (parseInt(peakHour) + 1) % 24
         const peakWindow = `Your focus is strongest between ${peakHour.padStart(2, '0')}:00 - ${nextHour.toString().padStart(2, '0')}:00`
-        
+
         // Calculate distraction hotspot
         const hourInterruptions: Record<number, number> = {}
         storedInterruptions.forEach((i: any) => {
@@ -56,19 +53,19 @@ export function InsightsPanel() {
           const hour = time.getHours()
           hourInterruptions[hour] = (hourInterruptions[hour] || 0) + 1
         })
-        
+
         const hotspotHour = (Object.entries(hourInterruptions) as [string, number][]).reduce((a, b) =>
           hourInterruptions[parseInt(a[0])] > hourInterruptions[parseInt(b[0])] ? a : b, ['0', 0])[0]
-        const distractionHotspot = hourInterruptions[parseInt(hotspotHour)] 
+        const distractionHotspot = hourInterruptions[parseInt(hotspotHour)]
           ? `Most interruptions around ${hotspotHour.padStart(2, '0')}:00`
           : 'No interruptions logged'
-        
+
         // Calculate balance
-        const focusActivities = storedActivities.filter((a: any) => 
+        const focusActivities = storedActivities.filter((a: any) =>
           ['Study', 'Coding', 'Work', 'Reading'].includes(a.category)
         )
         const restActivities = storedActivities.filter((a: any) => a.category === 'Rest')
-        
+
         const totalFocus = focusActivities.reduce((sum: number, a: any) => {
           return sum + (new Date(a.end_time).getTime() - new Date(a.start_time).getTime()) / 1000 / 60
         }, 0)
@@ -76,20 +73,20 @@ export function InsightsPanel() {
           return sum + (new Date(a.end_time).getTime() - new Date(a.start_time).getTime()) / 1000 / 60
         }, 0)
         const balanceRatio = totalFocus / (totalFocus + totalRest) || 0.5
-        
+
         const consistencyScore = storedActivities.length > 3 ? 0.7 : 0.5
-        
+
         const dailyMetrics = calculateDailyMetrics(storedInterruptions, storedActivities)
         const weeklyMetrics = calculateWeeklyMetrics(storedInterruptions, storedActivities)
         const topCostDrivers = getTopCostDrivers(storedInterruptions, storedActivities, 1)
         const qualityMetrics = calculateAverageFocusQuality(storedActivities, storedInterruptions)
-        
-        let suggestion = balanceRatio > 0.8 
+
+        let suggestion = balanceRatio > 0.8
           ? 'Consider adding more rest time to your schedule.'
           : balanceRatio < 0.3
           ? 'You might benefit from more focused work blocks.'
           : 'Keep tracking to discover more patterns.'
-        
+
         if (topCostDrivers.length > 0 && topCostDrivers[0].total_cost > 30) {
           suggestion = `${topCostDrivers[0].type} interruptions are your highest cost. Consider reducing them.`
         } else if (weeklyMetrics.avg_recovery_time && weeklyMetrics.avg_recovery_time > 20) {
@@ -97,7 +94,7 @@ export function InsightsPanel() {
         } else if (qualityMetrics.avg_quality < 70 && qualityMetrics.total_sessions > 0) {
           suggestion = `Your focus quality is ${qualityMetrics.avg_quality}%. Try longer, uninterrupted sessions.`
         }
-        
+
         setInsights({
           peak_focus_window: peakWindow,
           distraction_hotspot: distractionHotspot,
@@ -120,12 +117,12 @@ export function InsightsPanel() {
   // Calculate all metrics
   const metrics = useMemo(() => {
     if (activities.length === 0 && interruptions.length === 0) return null
-    
+
     const dailyMetrics = calculateDailyMetrics(interruptions, activities)
     const weeklyMetrics = calculateWeeklyMetrics(interruptions, activities)
     const topCostDrivers = getTopCostDrivers(interruptions, activities, 3)
     const qualityMetrics = calculateAverageFocusQuality(activities, interruptions)
-    
+
     // Calculate focus stats
     const focusCategories = ['Study', 'Coding', 'Work', 'Reading']
     const focusActivities = activities.filter(a => focusCategories.includes(a.category))
@@ -134,15 +131,15 @@ export function InsightsPanel() {
       const end = new Date(a.end_time)
       return sum + (end.getTime() - start.getTime()) / 1000 / 60
     }, 0)
-    
+
     // Calculate daily averages
     const daysWithData = new Set(activities.map(a => {
       const date = new Date(a.start_time)
       return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
     })).size
-    
+
     const avgDailyFocus = daysWithData > 0 ? totalFocusMinutes / daysWithData : 0
-    
+
     return {
       dailyMetrics,
       weeklyMetrics,
@@ -153,6 +150,12 @@ export function InsightsPanel() {
       focusActivities: focusActivities.length,
     }
   }, [activities, interruptions])
+
+
+  useEffect(() => {
+    loadInsights()
+  }, [])
+
 
   if (loading) {
     return (

@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -13,30 +15,26 @@ export function ProductivityCurve() {
   const [interruptions, setInterruptions] = useState<Interruption[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const weekStart = startOfDay(subDays(new Date(), 7))
-        
+
         const weekActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= weekStart
         })
-        
+
         const weekInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= weekStart
         })
-        
+
         setActivities(weekActivities)
         setInterruptions(weekInterruptions)
         return
@@ -69,6 +67,11 @@ export function ProductivityCurve() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -143,17 +146,17 @@ export function ProductivityCurve() {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis 
-              dataKey="label" 
+            <XAxis
+              dataKey="label"
               stroke="#6b7280"
               tick={{ fontSize: 11 }}
               interval={2}
             />
             <YAxis stroke="#6b7280" tick={{ fontSize: 11 }} />
             <Tooltip
-              contentStyle={{ 
-                backgroundColor: '#fff', 
-                border: '1px solid #e5e7eb', 
+              contentStyle={{
+                backgroundColor: '#fff',
+                border: '1px solid #e5e7eb',
                 borderRadius: '8px',
                 fontSize: '12px'
               }}
@@ -164,7 +167,7 @@ export function ProductivityCurve() {
                 return [value, name]
               }}
             />
-            <Legend 
+            <Legend
               wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }}
               formatter={(value: string) => {
                 if (value === 'focusMinutes') return 'Focus Time (min)'
@@ -172,18 +175,18 @@ export function ProductivityCurve() {
                 return value
               }}
             />
-            <Area 
-              type="monotone" 
-              dataKey="focusMinutes" 
-              stroke="#8b5cf6" 
-              fillOpacity={1} 
+            <Area
+              type="monotone"
+              dataKey="focusMinutes"
+              stroke="#8b5cf6"
+              fillOpacity={1}
               fill="url(#focusGradient)"
               strokeWidth={2}
             />
-            <Line 
-              type="monotone" 
-              dataKey="quality" 
-              stroke="#3b82f6" 
+            <Line
+              type="monotone"
+              dataKey="quality"
+              stroke="#3b82f6"
               strokeWidth={2}
               dot={{ fill: '#3b82f6', r: 3 }}
             />
@@ -200,8 +203,8 @@ export function ProductivityCurve() {
           <div className="flex-1">
             <div className="text-sm font-semibold text-primary-900 mb-1.5">Insight</div>
             <div className="text-xs text-primary-700 leading-relaxed">
-              Your productivity peaks at <span className="font-semibold">{peakHour.label}</span> with <span className="font-semibold">{peakHour.focusMinutes}</span> minutes of focused work. 
-              {peakHour.interruptions === 0 
+              Your productivity peaks at <span className="font-semibold">{peakHour.label}</span> with <span className="font-semibold">{peakHour.focusMinutes}</span> minutes of focused work.
+              {peakHour.interruptions === 0
                 ? ' This time has zero interruptions - ideal for deep work!'
                 : ` Try minimizing interruptions during this golden hour.`
               }

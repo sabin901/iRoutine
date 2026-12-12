@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { clearPreviewSession, isDemoMode } from '@/lib/env'
 import { clearDemoWorkspace } from '@/lib/demo-data'
 import { getErrorMessage } from '@/lib/errors'
+import { Brand } from '@/components/brand'
 
 const loginImage =
   'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1700&q=90'
@@ -81,7 +82,7 @@ export default function LoginPage() {
         <section className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10 sm:px-8">
           <div className="w-full max-w-[460px]">
             <div className="mb-10 flex items-center justify-between">
-              <Link href="/" className="text-xl font-bold text-white">iRoutine</Link>
+              <Link href="/" className="text-xl font-bold text-white" aria-label="Back home"><Brand dark /></Link>
               <Link href="/auth/signup" className="text-sm font-semibold text-slate-300 hover:text-white">Create account</Link>
             </div>
 
@@ -96,7 +97,7 @@ export default function LoginPage() {
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {error && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                     {error}
                   </div>
                 )}
@@ -105,6 +106,7 @@ export default function LoginPage() {
                   <label htmlFor="email" className="block text-sm font-bold text-slate-800">Email</label>
                   <input
                     id="email"
+                    autoComplete="email"
                     type="email"
                     required
                     value={email}
@@ -119,6 +121,7 @@ export default function LoginPage() {
                   <div className="relative mt-2">
                     <input
                       id="password"
+                      autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
@@ -174,7 +177,7 @@ export default function LoginPage() {
                 The dashboard opens with today&apos;s plan, recent interruptions, active goals, and weekly insight signals ready to review.
               </p>
 
-              <div className="mt-8 rounded-3xl border border-white/18 bg-white/12 p-4 shadow-2xl shadow-slate-950/30 backdrop-blur-xl">
+              <div aria-label="Example workspace" className="mt-8 rounded-3xl border border-white/18 bg-white/12 p-4 shadow-2xl shadow-slate-950/30 backdrop-blur-xl">
                 <div className="grid gap-3">
                   {resumeItems.map(({ label, value, Icon, color, bars }) => (
                     <div key={label} className="flex items-center gap-3 rounded-2xl bg-white p-4">
@@ -191,7 +194,7 @@ export default function LoginPage() {
                 </div>
                 <div className="mt-3 flex items-center gap-2 rounded-2xl bg-slate-950 p-4 text-sm font-semibold text-slate-300">
                   <span className="h-1.5 w-8 rounded-full bg-emerald-300" aria-hidden="true" />
-                  <span>Demo mode still lets you enter instantly on this machine.</span>
+                  <Link href="/dashboard?preview=true" className="underline underline-offset-4">Explore the sample workspace</Link>
                 </div>
               </div>
             </div>

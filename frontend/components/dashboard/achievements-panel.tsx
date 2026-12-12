@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -20,15 +22,11 @@ export function AchievementsPanel() {
   const [interruptions, setInterruptions] = useState<Interruption[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
@@ -64,7 +62,7 @@ export function AchievementsPanel() {
   const achievements = useMemo(() => {
     const focusCategories = ['Study', 'Coding', 'Work', 'Reading']
     const focusActivities = activities.filter(a => focusCategories.includes(a.category))
-    
+
     const totalFocusMinutes = focusActivities.reduce((sum, a) => {
       const start = new Date(a.start_time)
       const end = new Date(a.end_time)
@@ -72,7 +70,7 @@ export function AchievementsPanel() {
     }, 0)
 
     const qualityMetrics = calculateAverageFocusQuality(activities, interruptions)
-    
+
     const daysWithActivity = new Set(activities.map(a => {
       const date = new Date(a.start_time)
       return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
@@ -129,6 +127,11 @@ export function AchievementsPanel() {
     return achievements
   }, [activities, interruptions])
 
+  useEffect(() => {
+    loadData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="card p-6">
@@ -182,7 +185,7 @@ export function AchievementsPanel() {
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500">Progress</span>
                       <span className={`font-medium ${achievement.unlocked ? 'text-amber-700' : 'text-slate-600'}`}>
-                        {achievement.maxProgress === 1 
+                        {achievement.maxProgress === 1
                           ? (achievement.unlocked ? 'Complete' : 'Incomplete')
                           : `${Math.round(achievement.progress)} / ${achievement.maxProgress}`
                         }

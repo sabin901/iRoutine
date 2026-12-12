@@ -52,8 +52,8 @@ export default async function DashboardLayout({
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--page-bg)' }}>
       <DashboardNav user={user} />
-      <DemoWorkspaceProvider preview={isPreview}>
-        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">{children}</main>
+      <DemoWorkspaceProvider preview={isPreview || demoMode} userId={user.id}>
+        <main id="main-content" className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </DemoWorkspaceProvider>
     </div>
   )

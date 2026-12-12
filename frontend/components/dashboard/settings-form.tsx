@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { apiRequest } from '@/lib/api'
+import { apiRequest, apiResponse } from '@/lib/api'
 import { useToast } from '@/contexts/toast-context'
 import { Download, FileText, Globe2, ShieldCheck, UserRound } from 'lucide-react'
 import { isDemoMode } from '@/lib/env'
@@ -11,16 +11,15 @@ import { getErrorMessage } from '@/lib/errors'
 export function SettingsForm() {
   const [name, setName] = useState('')
   const [timezone, setTimezone] = useState('')
-  const [loading, setLoading] = useState(false)
+  // Browser timezone data can differ from the server's ICU database.
+  // Keep the initial render identical until the profile loads on the client.
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const supabase = createClient()
   const toast = useToast()
   const demoMode = isDemoMode()
-  useEffect(() => {
-    loadProfile()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadProfile = async () => {
+  async function loadProfile() {
     try {
       // Check if using placeholder Supabase (demo mode)
       if (demoMode) {
@@ -112,11 +111,11 @@ export function SettingsForm() {
         // Export from localStorage
         const activities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const interruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
-        
+
         // Create CSV
         let csv = 'Type,Category/Type,Start Time,End Time,Duration (min),Note\n'
         activities.forEach((a: any) => {
-          const duration = a.end_time && a.start_time 
+          const duration = a.end_time && a.start_time
             ? Math.round((new Date(a.end_time).getTime() - new Date(a.start_time).getTime()) / 1000 / 60)
             : ''
           csv += `Activity,${a.category},${a.start_time},${a.end_time},${duration},"${(a.note || '').replace(/"/g, '""')}"\n`
@@ -124,7 +123,7 @@ export function SettingsForm() {
         interruptions.forEach((i: any) => {
           csv += `Interruption,${i.type},${i.time},${i.end_time || ''},${i.duration_minutes || ''},"${(i.note || '').replace(/"/g, '""')}"\n`
         })
-        
+
         // Download
         const blob = new Blob([csv], { type: 'text/csv' })
         const url = URL.createObjectURL(blob)
@@ -136,8 +135,15 @@ export function SettingsForm() {
         return
       }
 
-      const data = await apiRequest<{ url: string }>('/api/export')
-      window.open(data.url, '_blank')
+      const response = await apiResponse('/api/export')
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `routine-export-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to export data'))
     }
@@ -146,7 +152,7 @@ export function SettingsForm() {
   const handleExportPDF = async () => {
     try {
       const { exportWeeklyPDF, generateWeeklyReportData } = await import('@/lib/pdf-export')
-      
+
       // Check if using placeholder Supabase (demo mode)
       if (demoMode) {
         const activities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
@@ -162,9 +168,14 @@ export function SettingsForm() {
     }
   }
 
+  useEffect(() => {
+    loadProfile()
+  }, [])
+
+
   if (loading) {
     return (
-      <div className="card p-6 animate-slide-up">
+      <div className="card p-6 animate-slide-up" role="status">
         <p className="text-sm text-slate-500">Loading...</p>
       </div>
     )
@@ -184,8 +195,9 @@ export function SettingsForm() {
         </div>
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Name</label>
+            <label htmlFor="profile-name" className="block text-sm font-medium text-slate-700 mb-1">Name</label>
             <input
+              id="profile-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -194,13 +206,14 @@ export function SettingsForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Timezone</label>
+            <label htmlFor="profile-timezone" className="block text-sm font-medium text-slate-700 mb-1">Timezone</label>
             <select
+              id="profile-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
             >
-              {Intl.supportedValuesOf('timeZone').map((tz) => (
+              {Array.from(new Set([timezone, 'UTC', ...Intl.supportedValuesOf('timeZone')])).filter(Boolean).map((tz) => (
                 <option key={tz} value={tz}>
                   {tz}
                 </option>
@@ -263,6 +276,37 @@ export function SettingsForm() {
           </div>
         </div>
       </div>
+      {!isDemoMode() && <section className="card p-6 space-y-4">
+        <h2 className="text-lg font-semibold">Your data</h2>
+        <p className="text-sm text-slate-600">Download all server-stored records, including financial plans and receipts. Daily plans and reviews saved on this browser are included separately. <a href="/privacy" className="underline">Read the data notice</a>.</p>
+        <button disabled={saving} className="btn-secondary" onClick={async () => {
+          setSaving(true)
+          try {
+            const data = await apiRequest<Record<string, unknown>>('/api/account/export')
+            const { data: { user } } = await supabase.auth.getUser()
+            const browser: Record<string, unknown> = {}
+            if (user) for (const key of Object.keys(localStorage)) {
+              if (key.startsWith(`iroutine:${user.id}:`)) browser[key] = JSON.parse(localStorage.getItem(key) || 'null')
+            }
+            const url = URL.createObjectURL(new Blob([JSON.stringify({ ...data, browser }, null, 2)], { type: 'application/json' }))
+            const link = document.createElement('a'); link.href = url; link.download = 'iroutine-account-export.json'; link.click()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+          } catch (err) { toast.error(getErrorMessage(err, 'Export failed')) }
+          finally { setSaving(false) }
+        }}>Download complete account data</button>
+        <div className="border-t pt-4"><p className="mb-3 text-sm text-slate-600">Deleting your account permanently removes its server records, financial history and receipts. Export anything you want to keep first.</p>
+        <button disabled={saving} className="rounded-lg border border-red-300 px-4 py-2 text-sm text-red-700" onClick={async () => {
+          if (window.prompt('Type DELETE to permanently delete your account and its data.') !== 'DELETE') return
+          setSaving(true)
+          try {
+            const { data: { user } } = await supabase.auth.getUser()
+            await apiRequest('/api/account', { method: 'DELETE' })
+            if (user) for (const key of Object.keys(localStorage)) if (key.startsWith(`iroutine:${user.id}:`)) localStorage.removeItem(key)
+            await supabase.auth.signOut({ scope: 'local' })
+            window.location.assign('/')
+          } catch (err) { toast.error(getErrorMessage(err, 'Deletion failed')); setSaving(false) }
+        }}>Delete account permanently</button></div>
+      </section>}
     </div>
   )
 }

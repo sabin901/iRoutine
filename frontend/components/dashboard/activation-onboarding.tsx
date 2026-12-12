@@ -16,7 +16,7 @@ export function ActivationOnboarding() {
     setState(getActivationState())
   }, [])
 
-  if (!state || state.completed === state.total) return null
+  if (!demoMode || !state || state.completed === state.total) return null
 
   const seedAndRefresh = () => {
     seedDemoWorkspace()

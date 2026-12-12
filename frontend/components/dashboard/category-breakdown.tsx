@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { apiRequest } from '@/lib/api'
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts'
@@ -19,35 +21,30 @@ export function CategoryBreakdown() {
   const [data, setData] = useState<CategoryData[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    loadData()
-  }, [])
-
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         // Calculate from localStorage
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const categoryData: Record<string, { total: number; count: number }> = {}
-        
+
         storedActivities.forEach((a: any) => {
           const category = a.category
           const start = new Date(a.start_time)
           const end = new Date(a.end_time)
           const duration = (end.getTime() - start.getTime()) / 1000 / 60
-          
+
           if (!categoryData[category]) {
             categoryData[category] = { total: 0, count: 0 }
           }
           categoryData[category].total += duration
           categoryData[category].count += 1
         })
-        
+
         const total = Object.values(categoryData).reduce((sum, d) => sum + d.total, 0)
-        
+
         const breakdown: CategoryData[] = Object.entries(categoryData).map(([category, data]) => ({
           category,
           total_minutes: Math.round(data.total),
@@ -55,7 +52,7 @@ export function CategoryBreakdown() {
           avg_duration: Math.round(data.total / data.count),
           percentage: total > 0 ? Math.round((data.total / total) * 100) : 0,
         }))
-        
+
         setData(breakdown.sort((a, b) => b.total_minutes - a.total_minutes))
         return
       }
@@ -68,6 +65,12 @@ export function CategoryBreakdown() {
       setLoading(false)
     }
   }
+
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -124,7 +127,7 @@ export function CategoryBreakdown() {
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
-              <Tooltip 
+              <Tooltip
                 formatter={(value: number) => [`${Math.round(value)} minutes`, 'Time']}
                 contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
               />
@@ -138,8 +141,8 @@ export function CategoryBreakdown() {
             <div key={item.category} className="space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div 
-                    className="w-3 h-3 rounded-full" 
+                  <div
+                    className="w-3 h-3 rounded-full"
                     style={{ backgroundColor: COLORS[idx % COLORS.length] }}
                   />
                   <span className="text-sm font-medium text-white">{item.category}</span>
@@ -154,7 +157,7 @@ export function CategoryBreakdown() {
               <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                 <div
                   className="h-full transition-all duration-500"
-                  style={{ 
+                  style={{
                     width: `${item.percentage}%`,
                     backgroundColor: COLORS[idx % COLORS.length]
                   }}

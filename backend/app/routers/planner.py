@@ -495,7 +495,18 @@ async def log_habit(
     }
 
     try:
-        # Upsert to handle duplicate dates
+        # The service-role client bypasses RLS; check the parent before any write.
+        habit = (
+            supabase.table("habits")
+            .select("id")
+            .eq("id", log.habit_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if not habit.data:
+            raise HTTPException(status_code=404, detail="Habit not found")
+
+        # The database also enforces matching habit/log owners.
         result = (
             supabase.table("habit_logs")
             .upsert(data, on_conflict="habit_id,date")
@@ -509,6 +520,8 @@ async def log_habit(
             await update_habit_streak(log.habit_id, user_id)
 
         return result.data[0]
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -579,6 +592,7 @@ async def update_habit_streak(habit_id: str, user_id: str):
             supabase.table("habits")
             .select("best_streak")
             .eq("id", habit_id)
+            .eq("user_id", user_id)
             .single()
             .execute()
         ).data
@@ -588,7 +602,7 @@ async def update_habit_streak(habit_id: str, user_id: str):
         # Update habit
         supabase.table("habits").update(
             {"current_streak": current_streak, "best_streak": best_streak}
-        ).eq("id", habit_id).execute()
+        ).eq("id", habit_id).eq("user_id", user_id).execute()
 
     except Exception:
         pass  # Don't fail the main request if streak update fails

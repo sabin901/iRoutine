@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity } from '@/lib/types'
@@ -11,15 +13,11 @@ export function StreaksPanel() {
   const [streak, setStreak] = useState(0)
   const [longestStreak, setLongestStreak] = useState(0)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         setActivities(storedActivities)
@@ -67,11 +65,11 @@ export function StreaksPanel() {
     // Calculate current streak
     let currentStreak = 0
     const today = startOfDay(new Date())
-    
+
     for (let i = 0; i < sortedDays.length; i++) {
       const day = startOfDay(sortedDays[i])
       const expectedDay = startOfDay(subDays(today, i))
-      
+
       if (isSameDay(day, expectedDay)) {
         currentStreak++
       } else {
@@ -100,6 +98,11 @@ export function StreaksPanel() {
     setStreak(currentStreak)
     setLongestStreak(longestStreak)
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (

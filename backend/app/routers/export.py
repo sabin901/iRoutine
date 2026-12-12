@@ -54,12 +54,26 @@ async def export_data(
         output = StringIO()
         writer = csv.writer(output)
 
+        def write_row(values):
+            # Spreadsheet programs interpret leading formula markers, even in quoted CSV.
+            writer.writerow(
+                [
+                    (
+                        ("'" + value)
+                        if isinstance(value, str)
+                        and value.lstrip().startswith(("=", "+", "-", "@"))
+                        else value
+                    )
+                    for value in values
+                ]
+            )
+
         # Write activities
-        writer.writerow(
+        write_row(
             ["Type", "Category/Type", "Start Time", "End Time", "Note", "Timezone"]
         )
         for activity in activities:
-            writer.writerow(
+            write_row(
                 [
                     "Activity",
                     activity["category"],
@@ -72,7 +86,7 @@ async def export_data(
 
         # Write interruptions
         for interruption in interruptions:
-            writer.writerow(
+            write_row(
                 [
                     "Interruption",
                     interruption["type"],

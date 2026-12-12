@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -28,14 +30,10 @@ export function InsightSection() {
   const [news, setNews] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
+      const isPlaceholder = isDemoMode()
 
       if (isPlaceholder) {
         ensureDemoWorkspaceSeeded()
@@ -145,20 +143,25 @@ export function InsightSection() {
     ]
   }
 
+  useEffect(() => {
+    loadData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-2xl bg-slate-100/80 border border-slate-200 p-6 animate-pulse">
-          <div className="h-5 bg-neutral-700 rounded w-24 mb-6" />
+          <div className="h-5 bg-slate-200 rounded w-24 mb-6" />
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-12 bg-neutral-700/50 rounded-lg" />
+              <div key={i} className="h-12 bg-slate-200 rounded-lg" />
             ))}
           </div>
         </div>
         <div className="rounded-2xl bg-slate-100/80 border border-slate-200 p-6 animate-pulse">
-          <div className="h-5 bg-neutral-700 rounded w-20 mb-6" />
-          <div className="h-24 bg-neutral-700/50 rounded-lg" />
+          <div className="h-5 bg-slate-200 rounded w-20 mb-6" />
+          <div className="h-24 bg-slate-200 rounded-lg" />
         </div>
       </div>
     )
@@ -169,7 +172,7 @@ export function InsightSection() {
     : { events: 0, label: 'Log activity to see trends' }
 
   return (
-    <section className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-2xl">
+    <section className="card">
       {/* TRENDS bar */}
       <div className="px-6 lg:px-8 py-4 bg-slate-100/60 border-b border-slate-200 flex flex-wrap items-center gap-6">
         <span className="text-xs font-bold uppercase tracking-widest text-slate-500">This week</span>
@@ -179,15 +182,15 @@ export function InsightSection() {
         </div>
         <div className="flex items-center gap-2">
           <Target className="h-4 w-4 text-emerald-400/80" />
-          <span className="text-slate-400 text-sm">Insights & tips below</span>
+          <span className="text-slate-500 text-sm">Insights & tips below</span>
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-neutral-700/50">
+      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
         {/* EVENTS block */}
         <div className="p-6 lg:p-8">
           <div className="flex items-center gap-2 mb-6">
-            <Calendar className="h-5 w-5 text-slate-400" />
-            <h2 className="text-sm font-bold uppercase tracking-widest text-slate-300">
+            <Calendar className="h-5 w-5 text-slate-500" />
+            <h2 className="text-sm font-bold uppercase tracking-widest text-slate-600">
               Recent activity
             </h2>
           </div>
@@ -219,8 +222,8 @@ export function InsightSection() {
         {/* NEWS / INSIGHTS block */}
         <div className="p-6 lg:p-8">
           <div className="flex items-center gap-2 mb-6">
-            <FileText className="h-5 w-5 text-slate-400" />
-            <h2 className="text-sm font-bold uppercase tracking-widest text-slate-300">
+            <FileText className="h-5 w-5 text-slate-500" />
+            <h2 className="text-sm font-bold uppercase tracking-widest text-slate-600">
               Insights & tips
             </h2>
           </div>
@@ -228,13 +231,7 @@ export function InsightSection() {
             {news.map((n) => (
               <div key={n.id} className="group">
                 <h3 className="text-slate-900 font-semibold text-sm mb-1.5">{n.title}</h3>
-                <p className="text-slate-400 text-sm leading-relaxed">{n.excerpt}</p>
-                <a
-                  href="#"
-                  className="inline-block mt-2 text-xs font-medium text-slate-300 hover:text-slate-900 transition-colors"
-                >
-                  {n.cta} →
-                </a>
+                <p className="text-slate-500 text-sm leading-relaxed">{n.excerpt}</p>
                 <div className="mt-4 h-px bg-slate-100 group-last:hidden" />
               </div>
             ))}

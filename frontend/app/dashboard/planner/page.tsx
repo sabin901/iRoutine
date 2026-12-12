@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { 
+import {
   Plus,
   Calendar,
   ListChecks,
@@ -43,7 +43,7 @@ export default function PlannerPage() {
   const [goals, setGoals] = useState<Goal[]>([])
   const [stats, setStats] = useState({ tasks_completed: 0, tasks_total: 0, habits_completed: 0, habits_total: 0 })
   const [loading, setLoading] = useState(true)
-  
+
   const [showAddTask, setShowAddTask] = useState(false)
   const [showAddHabit, setShowAddHabit] = useState(false)
   const [showAddGoal, setShowAddGoal] = useState(false)
@@ -75,9 +75,6 @@ export default function PlannerPage() {
   })
 
   const supabase = createClient()
-  useEffect(() => {
-    fetchData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchData = async () => {
     setLoading(true)
@@ -158,8 +155,8 @@ export default function PlannerPage() {
 
       if (goalsData) setGoals(goalsData)
 
-      const completedTasks = todayTasks?.filter(t => t.status === 'completed').length || 0
-      const completedHabitIds = new Set(logsData?.filter(l => l.completed).map(l => l.habit_id) || [])
+      const completedTasks = todayTasks?.filter((t: Task) => t.status === 'completed').length || 0
+      const completedHabitIds = new Set(logsData?.filter((l: HabitLog) => l.completed).map((l: HabitLog) => l.habit_id) || [])
 
       setStats({
         tasks_completed: completedTasks,
@@ -331,7 +328,7 @@ export default function PlannerPage() {
       return
     }
 
-    await supabase.from('tasks').update({ 
+    await supabase.from('tasks').update({
       status: newStatus,
       completed_at: newStatus === 'completed' ? new Date().toISOString() : null
     }).eq('id', task.id)
@@ -396,6 +393,11 @@ export default function PlannerPage() {
     fetchData()
   }
 
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -404,7 +406,7 @@ export default function PlannerPage() {
     )
   }
 
-  const completedHabitIds = new Set(habitLogs.filter(l => l.completed).map(l => l.habit_id))
+  const completedHabitIds = new Set(habitLogs.filter(l => l.completed).map((l: HabitLog) => l.habit_id))
   const taskCompletionRate = stats.tasks_total > 0 ? Math.round((stats.tasks_completed / stats.tasks_total) * 100) : 0
   const habitCompletionRate = stats.habits_total > 0 ? Math.round((stats.habits_completed / stats.habits_total) * 100) : 0
   const highPriorityTasks = [...overdueTasks, ...tasks].filter((task) => task.priority === 'high' || task.priority === 'urgent').length
@@ -415,8 +417,8 @@ export default function PlannerPage() {
       <PageHeader
         icon={Calendar}
         section="Planner"
-        title="Execution Planner"
-        description="Turn intentions into tasks, habits, and goal progress without losing sight of overdue work or energy demand."
+        title="Your plan"
+        description="A clear next step for your tasks, habits and goals."
         action={
           <>
             <button
@@ -494,8 +496,8 @@ export default function PlannerPage() {
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`px-4 py-2 font-medium capitalize transition-colors border-b-2 -mb-px ${
-              activeTab === tab 
-                ? 'border-sky-600 text-slate-900' 
+              activeTab === tab
+                ? 'border-sky-600 text-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-600'
             }`}
           >
@@ -521,8 +523,8 @@ export default function PlannerPage() {
                 />
               ) : (
                 tasks.map(task => (
-                  <div 
-                    key={task.id} 
+                  <div
+                    key={task.id}
                     className={`flex items-center gap-3 p-3 rounded-lg group transition-colors border ${
                       task.status === 'completed' ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
                     }`}
@@ -548,7 +550,7 @@ export default function PlannerPage() {
                         )}
                       </div>
                     </div>
-                    <button 
+                    <button
                       onClick={() => deleteTask(task.id)}
                       className="opacity-0 group-hover:opacity-100 p-1 hover:bg-slate-200 rounded transition-all"
                     >
@@ -594,8 +596,8 @@ export default function PlannerPage() {
                 habits.map(habit => {
                   const isCompleted = completedHabitIds.has(habit.id)
                   return (
-                    <div 
-                      key={habit.id} 
+                    <div
+                      key={habit.id}
                       className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors border ${
                         isCompleted ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
                       }`}
@@ -637,10 +639,10 @@ export default function PlannerPage() {
               />
             ) : (
               [...overdueTasks, ...tasks].map(task => (
-                <div 
-                  key={task.id} 
+                <div
+                  key={task.id}
                   className={`flex items-center gap-3 p-3 rounded-lg group border ${
-                    task.status === 'completed' ? 'bg-emerald-50 border-emerald-200' : 
+                    task.status === 'completed' ? 'bg-emerald-50 border-emerald-200' :
                     overdueTasks.includes(task) ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-100'
                   }`}
                 >
@@ -661,7 +663,7 @@ export default function PlannerPage() {
                       {task.due_date && <span>Due: {new Date(task.due_date).toLocaleDateString()}</span>}
                     </div>
                   </div>
-                  <button 
+                  <button
                     onClick={() => deleteTask(task.id)}
                     className="opacity-0 group-hover:opacity-100 p-1 hover:bg-slate-200 rounded"
                   >
@@ -727,7 +729,7 @@ export default function PlannerPage() {
                   <span className="font-medium text-slate-900">{goal.progress}%</span>
                 </div>
                 <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div 
+                  <div
                     className="h-full rounded-full transition-all"
                     style={{ width: `${goal.progress}%`, backgroundColor: goal.color }}
                   />

@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -12,30 +14,26 @@ export function SmartRecommendations() {
   const [interruptions, setInterruptions] = useState<Interruption[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const weekStart = startOfDay(subDays(new Date(), 14))
-        
+
         const recentActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= weekStart
         })
-        
+
         const recentInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= weekStart
         })
-        
+
         setActivities(recentActivities)
         setInterruptions(recentInterruptions)
         return
@@ -66,6 +64,11 @@ export function SmartRecommendations() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -112,12 +115,12 @@ export function SmartRecommendations() {
       icon: TrendingUp,
       title: 'Focus Quality',
       value: insights.correlations.focusQualityTrend,
-      description: insights.correlations.focusQualityTrend === 'improving' 
-        ? 'Your focus quality is improving - keep it up!' 
+      description: insights.correlations.focusQualityTrend === 'improving'
+        ? 'Your focus quality is improving - keep it up!'
         : insights.correlations.focusQualityTrend === 'declining'
         ? 'Your focus quality is declining - time to adjust'
         : 'Your focus quality is stable - good consistency',
-      color: insights.correlations.focusQualityTrend === 'improving' 
+      color: insights.correlations.focusQualityTrend === 'improving'
         ? 'from-success-500 to-success-700'
         : insights.correlations.focusQualityTrend === 'declining'
         ? 'from-danger-500 to-warning-600'
@@ -176,8 +179,8 @@ export function SmartRecommendations() {
             className="flex items-start gap-3 rounded-xl bg-amber-500/10 p-3.5 border border-amber-500/30 transition-all animate-slide-up"
             style={{ animationDelay: `${(idx + 4) * 100}ms` }}
           >
-            <Zap className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
-            <p className="text-sm text-amber-200 font-medium">{recommendation}</p>
+            <Zap className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
+            <p className="text-sm text-amber-900 font-medium">{recommendation}</p>
           </div>
         ))}
         {insights.predictions.recommendations.length === 0 && (
@@ -191,9 +194,9 @@ export function SmartRecommendations() {
       {insights.predictions.riskPeriods.length > 0 && (
         <div className="mt-6 pt-6 border-t border-slate-200">
           <div className="flex items-start gap-3 rounded-lg bg-red-500/10 p-4 border border-red-500/30">
-            <Shield className="h-5 w-5 text-red-400 mt-0.5 flex-shrink-0" />
+            <Shield className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <div className="text-sm font-semibold text-red-300 mb-1">High-Risk Periods</div>
+              <div className="text-sm font-semibold text-red-800 mb-1">High-Risk Periods</div>
               <div className="text-xs text-slate-500">
                 Avoid scheduling important work during: {insights.predictions.riskPeriods.join(', ')}
               </div>

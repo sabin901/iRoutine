@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -13,30 +15,26 @@ export function DashboardStats() {
   const [interruptions, setInterruptions] = useState<Interruption[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadTodayData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadTodayData = async () => {
+  async function loadTodayData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
-        
+
         const today = startOfDay(new Date())
         const todayActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return isToday(start)
         })
-        
+
         const todayInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return isToday(time)
         })
-        
+
         setActivities(todayActivities)
         setInterruptions(todayInterruptions)
         return
@@ -70,9 +68,14 @@ export function DashboardStats() {
     }
   }
 
+  useEffect(() => {
+    loadTodayData()
+  }, [])
+
+
   if (loading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="card p-5 sm:p-6 animate-pulse">
             <div className="h-4 bg-slate-100 rounded-lg w-1/2 mb-4" />
@@ -85,21 +88,21 @@ export function DashboardStats() {
 
   const focusCategories = ['Study', 'Coding', 'Work', 'Reading']
   const focusActivities = activities.filter(a => focusCategories.includes(a.category))
-  
+
   const totalFocusMinutes = focusActivities.reduce((sum, a) => {
     const start = parseISO(a.start_time)
     const end = parseISO(a.end_time)
     return sum + (end.getTime() - start.getTime()) / 1000 / 60
   }, 0)
 
-  const totalInterruptionMinutes = interruptions.reduce((sum, i) => 
+  const totalInterruptionMinutes = interruptions.reduce((sum, i) =>
     sum + (i.duration_minutes || 5), 0
   )
 
   const qualityMetrics = calculateAverageFocusQuality(activities, interruptions)
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatsCard
         title="Focus Time"
         value={`${Math.round(totalFocusMinutes / 60 * 10) / 10}h`}

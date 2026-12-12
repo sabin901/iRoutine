@@ -27,11 +27,11 @@ const gradientStyles: Record<string, string> = {
   neutral: 'bg-slate-100 border-slate-200 text-slate-600',
 }
 
-export function StatsCard({ 
-  title, 
-  value, 
-  subtitle, 
-  icon: Icon, 
+export function StatsCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
   trend,
   gradient = 'primary',
   className = ''
@@ -69,7 +69,7 @@ export function StatsCard({
         )}
       </div>
       <div className="mt-4">
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{title}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-xs">{title}</p>
         <p className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1">{value}</p>
         {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
       </div>

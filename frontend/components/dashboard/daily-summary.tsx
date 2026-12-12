@@ -1,11 +1,16 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+import { createClient } from '@/lib/supabase/client'
+import { useWorkspaceStorage } from './demo-workspace-provider'
+
 import { useState, useEffect } from 'react'
 import { format, parseISO } from 'date-fns'
 import type { DailyPlan, Activity } from '@/lib/types'
 import { Target, CheckCircle2, Clock, TrendingUp } from 'lucide-react'
 
 export function DailySummary() {
+  const workspaceStorage = useWorkspaceStorage()
   const [plan, setPlan] = useState<DailyPlan | null>(null)
   const [actualFocusHours, setActualFocusHours] = useState(0)
   const [totalInterruptionMinutes, setTotalInterruptionMinutes] = useState(0)
@@ -14,18 +19,18 @@ export function DailySummary() {
   const [showReflection, setShowReflection] = useState(false)
 
   const today = format(new Date(), 'yyyy-MM-dd')
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = () => {
+  async function loadData() {
+    const client = createClient()
+    const { data: { user } } = isDemoMode() ? { data: { user: null } } : await client.auth.getUser()
+
     // Load plan
-    const plans = JSON.parse(localStorage.getItem('routine_daily_plans') || '[]')
+    const plans = JSON.parse(workspaceStorage.getItem('routine_daily_plans') || '[]')
     const todayPlan = plans.find((p: DailyPlan) => p.date === today)
     setPlan(todayPlan)
 
     // Calculate actual focus hours
-    const activities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
+    const activities = isDemoMode() ? JSON.parse(localStorage.getItem('routine_activities') || '[]') : user ? (await client.from('activities').select('*').eq('user_id', user.id).gte('start_time', new Date(`${today}T00:00:00`).toISOString())).data || [] : []
     const todayActivities = activities.filter((a: Activity) => {
       const activityDate = format(parseISO(a.start_time), 'yyyy-MM-dd')
       return activityDate === today
@@ -45,7 +50,7 @@ export function DailySummary() {
     setActualFocusHours(Math.round((totalMinutes / 60) * 10) / 10)
 
     // Calculate total interruption time
-    const interruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
+    const interruptions = isDemoMode() ? JSON.parse(localStorage.getItem('routine_interruptions') || '[]') : user ? (await client.from('interruptions').select('*').eq('user_id', user.id).gte('time', new Date(`${today}T00:00:00`).toISOString())).data || [] : []
     const todayInterruptions = interruptions.filter((i: any) => {
       const interruptionDate = format(parseISO(i.time), 'yyyy-MM-dd')
       return interruptionDate === today
@@ -59,18 +64,18 @@ export function DailySummary() {
         const end = parseISO(i.end_time)
         return sum + Math.round((end.getTime() - start.getTime()) / 1000 / 60)
       }
-      return sum + 5 // Default 5 minutes if no duration
+      return sum // Unknown duration is not a measured five minutes
     }, 0)
 
     setTotalInterruptionMinutes(totalInterruptionMins)
 
     // Count completed goals
-    const completed = JSON.parse(localStorage.getItem('routine_completed_goals') || '{}')
+    const completed = JSON.parse(workspaceStorage.getItem('routine_completed_goals') || '{}')
     const completedCount = todayPlan?.goals.filter((_: string, i: number) => completed[`${today}-${i}`]).length || 0
     setCompletedGoals(completedCount)
 
     // Load reflection
-    const reviews = JSON.parse(localStorage.getItem('routine_daily_reviews') || '[]')
+    const reviews = JSON.parse(workspaceStorage.getItem('routine_daily_reviews') || '[]')
     const todayReview = reviews.find((r: any) => r.date === today)
     if (todayReview?.reflection) {
       setReflection(todayReview.reflection)
@@ -79,9 +84,9 @@ export function DailySummary() {
   }
 
   const saveReflection = () => {
-    const reviews = JSON.parse(localStorage.getItem('routine_daily_reviews') || '[]')
+    const reviews = JSON.parse(workspaceStorage.getItem('routine_daily_reviews') || '[]')
     const existingIndex = reviews.findIndex((r: any) => r.date === today)
-    
+
     const review = {
       id: Date.now().toString(),
       date: today,
@@ -99,9 +104,14 @@ export function DailySummary() {
       reviews.push(review)
     }
 
-    localStorage.setItem('routine_daily_reviews', JSON.stringify(reviews))
+    workspaceStorage.setItem('routine_daily_reviews', JSON.stringify(reviews))
     setShowReflection(true)
   }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
 
   if (!plan) {
     return (
@@ -114,8 +124,8 @@ export function DailySummary() {
   }
 
   const goalsProgress = plan.goals.length > 0 ? (completedGoals / plan.goals.length) * 100 : 0
-  const focusProgress = plan.planned_focus_hours > 0 
-    ? Math.min((actualFocusHours / plan.planned_focus_hours) * 100, 100) 
+  const focusProgress = plan.planned_focus_hours > 0
+    ? Math.min((actualFocusHours / plan.planned_focus_hours) * 100, 100)
     : 0
   const timeAccuracy = plan.planned_focus_hours > 0
     ? Math.round((actualFocusHours / plan.planned_focus_hours) * 100)

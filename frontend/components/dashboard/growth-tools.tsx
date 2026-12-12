@@ -1,5 +1,8 @@
 'use client'
 
+import { parseCalendarTime } from '@/lib/calendar-import'
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, CalendarPlus, Mail, RefreshCw } from 'lucide-react'
 import { getActivationState } from '@/lib/demo-data'
@@ -33,18 +36,9 @@ function buildDigest(state: ReturnType<typeof getActivationState> | null) {
   ].join('\n')
 }
 
-function parseIcsDate(value: string) {
-  const clean = value.replace('Z', '')
-  const year = clean.slice(0, 4)
-  const month = clean.slice(4, 6)
-  const day = clean.slice(6, 8)
-  const hour = clean.slice(9, 11) || '09'
-  const minute = clean.slice(11, 13) || '00'
-  return new Date(`${year}-${month}-${day}T${hour}:${minute}:00`).toISOString()
-}
-
 function importCalendarEvents(text: string) {
-  const events = text.split('BEGIN:VEVENT').slice(1)
+  if (/RRULE:/.test(text)) throw new Error('Recurring calendar events need manual review and are not imported.')
+  const events = text.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)
   const existing = JSON.parse(localStorage.getItem('routine_activities') || '[]')
   const imported = events.map((event, index) => {
     const summary = event.match(/SUMMARY:(.+)/)?.[1]?.trim() || 'Calendar event'
@@ -57,8 +51,8 @@ function importCalendarEvents(text: string) {
       id: `calendar-${Date.now()}-${index}`,
       user_id: 'demo-user',
       category: 'Work' as ActivityCategory,
-      start_time: parseIcsDate(start),
-      end_time: parseIcsDate(end),
+      start_time: parseCalendarTime(start, event.match(/DTSTART;TZID=([^:;]+)/)?.[1]),
+      end_time: parseCalendarTime(end, event.match(/DTEND;TZID=([^:;]+)/)?.[1]),
       note: summary,
       energy_cost: null,
       work_type: 'mixed',
@@ -76,10 +70,6 @@ function importCalendarEvents(text: string) {
 export function GrowthTools() {
   const [activation, setActivation] = useState<ReturnType<typeof getActivationState> | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    setActivation(getActivationState())
-  }, [])
 
   const digest = useMemo(() => activation ? buildDigest(activation) : 'Loading weekly digest...', [activation])
   const activationRate = activation ? Math.round((activation.completed / activation.total) * 100) : 0
@@ -104,15 +94,25 @@ export function GrowthTools() {
 
   const handleCalendarImport = async (file: File | null) => {
     if (!file) return
-    const count = importCalendarEvents(await file.text())
-    setMessage(`Imported ${count} calendar events into the live dashboard.`)
-    setActivation(getActivationState())
+    try {
+      const count = importCalendarEvents(await file.text())
+      setMessage(`Imported ${count} timed events into this sample workspace.`)
+      setActivation(getActivationState())
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Calendar import failed') }
   }
 
   const refresh = () => {
     setActivation(getActivationState())
     setMessage('Founder analytics refreshed.')
   }
+
+
+  useEffect(() => {
+    setActivation(getActivationState())
+  }, [])
+
+
+  if (!isDemoMode()) return <p className="text-sm text-slate-600">These sample-workspace tools are available in the demo. Use the CSV export above for your account data.</p>
 
   return (
     <section className="grid gap-6 lg:grid-cols-3">

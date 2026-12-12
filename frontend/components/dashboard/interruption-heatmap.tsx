@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Interruption, Activity } from '@/lib/types'
@@ -16,30 +18,26 @@ export function InterruptionHeatmap() {
   const [hoveredCell, setHoveredCell] = useState<{ day: string; hour: number } | null>(null)
   const [selectedCell, setSelectedCell] = useState<{ day: string; hour: number } | null>(null)
   const supabase = createClient()
-  useEffect(() => {
-    loadData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadData = async () => {
+  async function loadData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const weekStart = startOfDay(subDays(new Date(), 6))
-        
+
         const weekInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= weekStart
         })
-        
+
         const weekActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= weekStart
         })
-        
+
         setInterruptions(weekInterruptions)
         setActivities(weekActivities)
         return
@@ -77,7 +75,7 @@ export function InterruptionHeatmap() {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const hours = Array.from({ length: 24 }, (_, i) => i)
 
-    const heatmapData: Array<{ 
+    const heatmapData: Array<{
       day: string
       dayIndex: number
       hour: number
@@ -138,7 +136,7 @@ export function InterruptionHeatmap() {
     })
 
     const maxValue = Math.max(...heatmapData.map(d => d.value), 1)
-    
+
     // Apply intensity filter
     let filteredData = heatmapData
     if (intensityFilter === 'high') {
@@ -241,6 +239,11 @@ export function InterruptionHeatmap() {
     }
   }
 
+  useEffect(() => {
+    loadData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="rounded-xl border border-neutral-700/50 bg-neutral-900/95 p-6 shadow-soft-lg">
@@ -277,7 +280,7 @@ export function InterruptionHeatmap() {
               <p className="text-xs text-neutral-400">7-day pattern analysis</p>
             </div>
           </div>
-          
+
           {/* Controls */}
           <div className="flex items-center gap-2">
             <div className="flex rounded-lg border border-neutral-700/50 p-0.5 bg-neutral-800/50">
@@ -427,7 +430,7 @@ export function InterruptionHeatmap() {
                         <div className="bg-neutral-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs whitespace-nowrap backdrop-blur-sm">
                           <div className="font-semibold mb-1.5 text-neutral-100">{day}, {hour}:00</div>
                           <div className="text-warning-300 font-bold mb-1.5 text-sm">
-                            {viewMode === 'minutes' ? `${cell.value} minutes` : 
+                            {viewMode === 'minutes' ? `${cell.value} minutes` :
                              viewMode === 'cost' ? `Cost: ${cell.value}` :
                              `${cell.value} interruptions`}
                           </div>
@@ -440,7 +443,7 @@ export function InterruptionHeatmap() {
                                     <div key={type} className="flex items-center justify-between gap-4 text-2xs mb-1">
                                       <span className="text-neutral-400">{type}:</span>
                                       <span className="text-white font-semibold">
-                                        {viewMode === 'minutes' ? `${value}m` : 
+                                        {viewMode === 'minutes' ? `${value}m` :
                                          viewMode === 'cost' ? value :
                                          value}
                                       </span>

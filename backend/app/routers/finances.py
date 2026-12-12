@@ -9,7 +9,7 @@ Handles all financial management features:
 - Recurring transactions (subscriptions, bills, etc.)
 
 Key Features:
-- Emotional Money Layer: Track intent (planned/unplanned/impulse), 
+- Emotional Money Layer: Track intent (planned/unplanned/impulse),
   emotion (joy, stress, guilt, etc.), and "worth it?" rating
 - Category-based budgeting
 - Recurring transaction automation
@@ -491,6 +491,8 @@ async def get_financial_summary(
     if not month:
         month = date.today().replace(day=1)
 
+    month = month.replace(day=1)
+
     # Get start and end of month
     if month.month == 12:
         end_month = month.replace(year=month.year + 1, month=1)
@@ -498,15 +500,25 @@ async def get_financial_summary(
         end_month = month.replace(month=month.month + 1)
 
     try:
-        # Get transactions for the month
-        transactions = (
-            supabase.table("transactions")
-            .select("*")
-            .eq("user_id", user_id)
-            .gte("date", month.isoformat())
-            .lt("date", end_month.isoformat())
-            .execute()
-        ).data
+        transactions = []
+        offset = 0
+        while True:
+            page = (
+                supabase.table("transactions")
+                .select("*")
+                .eq("user_id", user_id)
+                .gte("date", month.isoformat())
+                .lt("date", end_month.isoformat())
+                .order("id")
+                .range(offset, offset + 499)
+                .execute()
+            ).data or []
+            if not page:
+                break
+            transactions.extend(page)
+            offset += len(page)
+        for transaction in transactions:
+            transaction["amount"] = Decimal(str(transaction["amount"]))
 
         # Calculate totals
         total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
@@ -539,6 +551,7 @@ async def get_financial_summary(
 
         budget_status = []
         for b in budgets:
+            b["amount"] = Decimal(str(b["amount"]))
             spent = expense_by_category.get(b["category"], 0)
             budget_status.append(
                 {

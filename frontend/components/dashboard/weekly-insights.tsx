@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption } from '@/lib/types'
@@ -14,30 +16,26 @@ export function WeeklyInsights() {
   const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState<'focus' | 'interruptions'>('focus')
   const supabase = createClient()
-  useEffect(() => {
-    loadWeeklyData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadWeeklyData = async () => {
+  async function loadWeeklyData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const weekStart = startOfDay(subDays(new Date(), 7))
-        
+
         const weekActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= weekStart
         })
-        
+
         const weekInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= weekStart
         })
-        
+
         setActivities(weekActivities)
         setInterruptions(weekInterruptions)
         return
@@ -101,12 +99,12 @@ export function WeeklyInsights() {
           return total + (end.getTime() - start.getTime()) / 1000 / 60
         }, 0)
 
-      const interruptionMinutes = dayInterruptions.reduce((sum, i) => 
-        sum + (i.duration_minutes || 5), 0
+      const interruptionMinutes = dayInterruptions.reduce((sum, i) =>
+        sum + (i.duration_minutes || 0), 0
       )
 
       return {
-        day,
+        day: format(dayDate, 'EEE'),
         focusMinutes: Math.round(focusMinutes),
         interruptionMinutes: Math.round(interruptionMinutes),
         interruptionCount: dayInterruptions.length,
@@ -140,6 +138,11 @@ export function WeeklyInsights() {
       weeklyMetrics,
     }
   }, [activities, interruptions])
+
+  useEffect(() => {
+    loadWeeklyData()
+  }, [])
+
 
   if (loading) {
     return (
@@ -252,7 +255,7 @@ export function WeeklyInsights() {
               <CartesianGrid strokeDasharray="3 3" stroke="#404040" />
               <XAxis dataKey="day" stroke="#a3a3a3" tick={{ fill: '#a3a3a3' }} />
               <YAxis stroke="#a3a3a3" tick={{ fill: '#a3a3a3' }} />
-              <Tooltip 
+              <Tooltip
                 formatter={(value: number) => [`${value} min`, 'Focus Time']}
                 contentStyle={{ backgroundColor: '#262626', border: '1px solid #404040', borderRadius: '8px', color: '#fff' }}
               />
@@ -273,7 +276,7 @@ export function WeeklyInsights() {
               <CartesianGrid strokeDasharray="3 3" stroke="#404040" />
               <XAxis dataKey="day" stroke="#a3a3a3" tick={{ fill: '#a3a3a3' }} />
               <YAxis stroke="#a3a3a3" tick={{ fill: '#a3a3a3' }} />
-              <Tooltip 
+              <Tooltip
                 formatter={(value: number, name: string) => {
                   if (name === 'interruptionMinutes') return [`${value} min`, 'Interruption Time']
                   if (name === 'interruptionCount') return [`${value}`, 'Count']

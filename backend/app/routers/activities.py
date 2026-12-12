@@ -189,6 +189,17 @@ async def create_activity(
 
     # Build data dictionary for database insert
     # Start with required fields
+    if activity.task_id:
+        parent = (
+            supabase.table("tasks")
+            .select("id")
+            .eq("id", activity.task_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if not parent.data:
+            raise HTTPException(status_code=404, detail="Task not found")
+
     data = {
         "user_id": user_id,  # Always set from authenticated user
         "category": activity.category,

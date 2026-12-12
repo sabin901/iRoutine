@@ -1,19 +1,19 @@
 /**
  * Daily Reflection Component
  * ==========================
- * 
+ *
  * Allows users to reflect on their day by answering four questions:
  * 1. What worked? - What went well today?
  * 2. What didn't? - What didn't go as planned?
  * 3. Why? - Why did things go well or poorly?
  * 4. Adjustment - What will you do differently tomorrow?
- * 
+ *
  * Purpose:
  * - Build self-awareness
  * - Identify patterns in daily life
  * - Guide continuous improvement
  * - Connect actions to outcomes
- * 
+ *
  * Data Flow:
  * 1. On mount: Loads today's reflection if it exists
  * 2. User fills in text areas
@@ -35,26 +35,23 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 export function DailyReflectionComponent() {
   // State for today's reflection (if it exists)
   const [reflection, setReflection] = useState<DailyReflection | null>(null)
-  
+
   // Loading state: true while fetching today's reflection
   const [loading, setLoading] = useState(true)
-  
+
   // Saving state: true while saving to prevent duplicate submissions
   const [saving, setSaving] = useState(false)
-  
+
   // Form state - four reflection questions
   const [whatWorked, setWhatWorked] = useState('')      // What went well?
   const [whatDidnt, setWhatDidnt] = useState('')        // What didn't go well?
   const [why, setWhy] = useState('')                     // Why did it happen?
   const [adjustment, setAdjustment] = useState('')      // What will you change?
-  
+
   const supabase = createClient()
   const toast = useToast()
-  useEffect(() => {
-    loadTodayReflection()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadTodayReflection = async () => {
+  async function loadTodayReflection() {
     try {
       if (isDemoMode()) {
         const today = new Date().toISOString().slice(0, 10)
@@ -99,11 +96,11 @@ export function DailyReflectionComponent() {
 
   /**
    * Save daily reflection to the backend.
-   * 
+   *
    * This uses POST /api/reflections/daily which implements upsert behavior:
    * - If today's reflection exists, it updates it
    * - If no reflection exists, it creates a new one
-   * 
+   *
    * Only one reflection per day per user (enforced by database UNIQUE constraint).
    * All fields are optional - users can answer as many or as few questions as they want.
    */
@@ -166,6 +163,11 @@ export function DailyReflectionComponent() {
       setSaving(false)  // Always reset saving state
     }
   }
+
+  useEffect(() => {
+    loadTodayReflection()
+  }, [])
+
 
   if (loading) {
     return (

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, Literal
 from datetime import datetime
 from app.core.auth import get_current_user
@@ -31,6 +31,18 @@ class InterruptionCreate(BaseModel):
     note: Optional[str] = Field(
         None, max_length=500, description="Optional note (max 500 chars)"
     )
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.end_time is not None:
+            if (self.time.tzinfo is None) != (self.end_time.tzinfo is None):
+                raise ValueError("Start and end must use the same timezone convention")
+            minutes = (self.end_time - self.time).total_seconds() / 60
+            if minutes <= 0 or minutes > 480:
+                raise ValueError(
+                    "Interruption interval must be positive and at most eight hours"
+                )
+        return self
 
     @field_validator("note")
     @classmethod
@@ -64,6 +76,17 @@ async def create_interruption(
     user_id: str = Depends(get_current_user),
 ):
     """Create a new interruption. Rate limited to 30 requests per minute."""
+    if interruption.activity_id:
+        parent = (
+            supabase.table("activities")
+            .select("id")
+            .eq("id", interruption.activity_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if not parent.data:
+            raise HTTPException(status_code=404, detail="Activity not found")
+
     # Sanitize note field
     note = interruption.note.strip() if interruption.note else None
 

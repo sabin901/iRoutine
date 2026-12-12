@@ -6,31 +6,21 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
  * Shared backend fetcher.
  * Adds the Supabase JWT when a user is signed in and returns typed JSON.
  */
-export async function apiRequest<T>(
+export async function apiResponse(
   endpoint: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
+  if (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_API_URL) {
+    throw new Error('The account service is not configured. Please contact support.')
+  }
   const supabase = createClient()
   const {
     data: { session },
   } = await supabase.auth.getSession()
 
-  // Normalize HeadersInit so callers can pass custom headers safely.
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  }
-  if (
-    options.headers &&
-    typeof options.headers === 'object' &&
-    !Array.isArray(options.headers) &&
-    !(options.headers instanceof Headers)
-  ) {
-    Object.assign(headers, options.headers as Record<string, string>)
-  }
-
-  if (session?.access_token) {
-    headers['Authorization'] = `Bearer ${session.access_token}`
-  }
+  const headers = new Headers(options.headers)
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`)
 
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
@@ -39,8 +29,13 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'An error occurred' }))
-    throw new Error(error.message || 'Request failed')
+    const detail = Array.isArray(error.detail) ? error.detail.map((item: { msg: string }) => item.msg).join('; ') : error.detail
+    throw new Error(typeof detail === 'string' ? detail : error.message || 'Request failed')
   }
 
-  return response.json()
+  return response
+}
+
+export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  return (await apiResponse(endpoint, options)).json()
 }

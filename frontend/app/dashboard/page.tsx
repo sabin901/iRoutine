@@ -8,9 +8,8 @@ import { AchievementsPanel } from '@/components/dashboard/achievements-panel'
 import { DashboardStats } from '@/components/dashboard/dashboard-stats'
 import { EnergyTracker } from '@/components/dashboard/energy-tracker'
 import { DailyReflectionComponent } from '@/components/dashboard/daily-reflection'
-import { InsightStrip, PageHeader } from '@/components/dashboard/section-shell'
+import { PageHeader } from '@/components/dashboard/section-shell'
 import { ActivationOnboarding } from '@/components/dashboard/activation-onboarding'
-import { NextActionPanel } from '@/components/dashboard/next-action-panel'
 import { format } from 'date-fns'
 import Link from 'next/link'
 import { LayoutDashboard, Plus } from 'lucide-react'
@@ -33,27 +32,17 @@ export default function DashboardPage() {
           icon={LayoutDashboard}
           section="Today"
           title={greeting}
-          description={`${today}. Capture what happened, compare it to your plan, and close the loop before the day gets noisy.`}
+          description={`${today}. A little focus. A little progress. Your day, at a glance.`}
           action={
             <Link href="/dashboard/planner" className="btn-primary inline-flex items-center gap-2">
               <Plus className="h-4 w-4" />
               Plan day
             </Link>
           }
-        >
-          <InsightStrip
-            items={[
-              { label: 'Start here', value: 'Plan the day, then log reality as it happens', tone: 'sky' },
-              { label: 'Protect', value: 'Watch interruption minutes before they become invisible loss', tone: 'amber' },
-              { label: 'Recover', value: 'Energy and reflection make tomorrow easier to steer', tone: 'emerald' },
-              { label: 'Review', value: 'Insights connect time, money, focus, and stress patterns', tone: 'slate' },
-            ]}
-          />
-        </PageHeader>
+        />
       </div>
 
       <ActivationOnboarding />
-      <NextActionPanel />
 
       <div className="mb-8 animate-slide-up">
         <DashboardStats />
@@ -68,33 +57,29 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="animate-slide-up" aria-label="Energy">
           <EnergyTracker />
         </section>
         <section className="animate-slide-up" aria-label="Log activity">
           <ActivityForm />
         </section>
-        <section className="animate-slide-up" aria-label="Log interruption">
-          <InterruptionForm />
-        </section>
+
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <section className="lg:col-span-2 animate-slide-up min-w-0" aria-label="Daily summary">
-          <DailySummary />
-        </section>
-        <section className="animate-slide-up" aria-label="Streaks">
-          <StreaksPanel />
-        </section>
-        <section className="animate-slide-up" aria-label="Achievements">
-          <AchievementsPanel />
-        </section>
-      </div>
+      <details className="card mt-6 p-5">
+        <summary className="font-medium text-slate-700">Log an interruption</summary>
+        <div className="mt-5 max-w-xl"><InterruptionForm /></div>
+      </details>
+      <details className="card mt-4 p-5">
+        <summary className="font-medium text-slate-700">Daily summary, streaks & achievements</summary>
+        <div className="mt-5 grid gap-5 lg:grid-cols-2"><DailySummary /><div className="space-y-5"><StreaksPanel /><AchievementsPanel /></div></div>
+      </details>
 
-      <div className="mt-8 animate-slide-up">
-        <DailyReflectionComponent />
-      </div>
+      <details className="card mt-4 p-5">
+        <summary className="font-medium text-slate-700">Reflect on your day</summary>
+        <div className="mt-5"><DailyReflectionComponent /></div>
+      </details>
     </div>
   )
 }

@@ -1,11 +1,12 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { 
-  DollarSign, 
-  TrendingUp, 
-  TrendingDown, 
+import {
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
   PiggyBank,
   Plus,
   ArrowUpRight,
@@ -17,10 +18,12 @@ import {
 import type { Transaction, Budget, SavingsGoal, FinancialSummary } from '@/lib/types'
 import { EmptyState, InsightStrip, PageHeader } from '@/components/dashboard/section-shell'
 import { ensureDemoWorkspaceSeeded } from '@/lib/demo-data'
+import { format } from 'date-fns'
+import { loadMonthTransactions, monthBounds, summarizeMonth } from '@/lib/finance-summary'
 import { isDemoMode } from '@/lib/env'
 
 const EXPENSE_CATEGORIES = [
-  'Food', 'Transport', 'Entertainment', 'Shopping', 'Bills', 
+  'Food', 'Transport', 'Entertainment', 'Shopping', 'Bills',
   'Health', 'Education', 'Rent', 'Utilities', 'Subscriptions', 'Other'
 ]
 
@@ -32,19 +35,20 @@ export default function FinancesPage() {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([])
   const [summary, setSummary] = useState<FinancialSummary | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [showAddTransaction, setShowAddTransaction] = useState(false)
   const [showAddGoal, setShowAddGoal] = useState(false)
   const [showAddBudget, setShowAddBudget] = useState(false)
-  
+
   // Form states
   const [transactionForm, setTransactionForm] = useState({
     amount: '',
     type: 'expense' as 'income' | 'expense',
     category: 'Food',
     description: '',
-    date: new Date().toISOString().split('T')[0]
+    date: format(new Date(), 'yyyy-MM-dd')
   })
-  
+
   const [goalForm, setGoalForm] = useState({
     name: '',
     target_amount: '',
@@ -58,12 +62,10 @@ export default function FinancesPage() {
   })
 
   const supabase = createClient()
-  useEffect(() => {
-    fetchData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchData = async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       if (isDemoMode()) {
         ensureDemoWorkspaceSeeded()
@@ -74,33 +76,7 @@ export default function FinancesPage() {
         setBudgets(budgetData)
         setSavingsGoals(goalsData.filter(goal => goal.status === 'active'))
 
-        const today = new Date()
-        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
-        const monthTxns = txns.filter(t => t.date >= monthStart)
-        const totalIncome = monthTxns.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0)
-        const totalExpenses = monthTxns.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0)
-        const expenseByCategory: Record<string, number> = {}
-        const incomeByCategory: Record<string, number> = {}
-        monthTxns.forEach(t => {
-          const bucket = t.type === 'expense' ? expenseByCategory : incomeByCategory
-          bucket[t.category] = (bucket[t.category] || 0) + t.amount
-        })
-        setSummary({
-          month: monthStart,
-          total_income: totalIncome,
-          total_expenses: totalExpenses,
-          net_savings: totalIncome - totalExpenses,
-          expense_by_category: expenseByCategory,
-          income_by_category: incomeByCategory,
-          budget_status: budgetData.map(b => ({
-            category: b.category,
-            budget: b.amount,
-            spent: expenseByCategory[b.category] || 0,
-            remaining: b.amount - (expenseByCategory[b.category] || 0),
-            percentage: Math.round(((expenseByCategory[b.category] || 0) / b.amount) * 100),
-          })),
-          transaction_count: monthTxns.length,
-        })
+        setSummary(summarizeMonth(txns, budgetData))
         return
       }
 
@@ -108,7 +84,7 @@ export default function FinancesPage() {
       if (!user) { setLoading(false); return }
 
       const today = new Date()
-      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
+      const { start: monthStart, end: monthEnd } = monthBounds(today)
 
       const { data: txns } = await supabase
         .from('transactions')
@@ -116,15 +92,16 @@ export default function FinancesPage() {
         .eq('user_id', user.id)
         .order('date', { ascending: false })
         .limit(50)
-      
+
       if (txns) setTransactions(txns)
 
-      const { data: budgetData } = await supabase
+      const { data: budgetData, error: budgetError } = await supabase
         .from('budgets')
         .select('*')
         .eq('user_id', user.id)
         .eq('month', monthStart)
-      
+
+      if (budgetError) throw budgetError
       if (budgetData) setBudgets(budgetData)
 
       const { data: goalsData } = await supabase
@@ -132,38 +109,14 @@ export default function FinancesPage() {
         .select('*')
         .eq('user_id', user.id)
         .eq('status', 'active')
-      
+
       if (goalsData) setSavingsGoals(goalsData)
 
-      const monthTxns = txns?.filter(t => t.date >= monthStart) || []
-      const totalIncome = monthTxns.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0)
-      const totalExpenses = monthTxns.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0)
-      
-      const expenseByCategory: Record<string, number> = {}
-      monthTxns.filter(t => t.type === 'expense').forEach(t => {
-        expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount
-      })
-
-      const budgetStatus = (budgetData || []).map(b => ({
-        category: b.category,
-        budget: b.amount,
-        spent: expenseByCategory[b.category] || 0,
-        remaining: b.amount - (expenseByCategory[b.category] || 0),
-        percentage: Math.round(((expenseByCategory[b.category] || 0) / b.amount) * 100)
-      }))
-
-      setSummary({
-        month: monthStart,
-        total_income: totalIncome,
-        total_expenses: totalExpenses,
-        net_savings: totalIncome - totalExpenses,
-        expense_by_category: expenseByCategory,
-        income_by_category: {},
-        budget_status: budgetStatus,
-        transaction_count: monthTxns.length
-      })
+      const monthTxns = await loadMonthTransactions(supabase, user.id, monthStart, monthEnd)
+      setSummary(summarizeMonth(monthTxns, budgetData || [], today))
     } catch (err) {
-      console.error('Failed to load finances data:', err)
+      setSummary(null)
+      setLoadError('Could not load complete finance totals. Please reload to try again.')
     } finally {
       setLoading(false)
     }
@@ -190,7 +143,7 @@ export default function FinancesPage() {
       })
       localStorage.setItem('routine_transactions', JSON.stringify(txns))
       setShowAddTransaction(false)
-      setTransactionForm({ amount: '', type: 'expense', category: 'Food', description: '', date: new Date().toISOString().split('T')[0] })
+      setTransactionForm({ amount: '', type: 'expense', category: 'Food', description: '', date: format(new Date(), 'yyyy-MM-dd') })
       fetchData()
       return
     }
@@ -214,7 +167,7 @@ export default function FinancesPage() {
         type: 'expense',
         category: 'Food',
         description: '',
-        date: new Date().toISOString().split('T')[0]
+        date: format(new Date(), 'yyyy-MM-dd')
       })
       fetchData()
     }
@@ -265,7 +218,7 @@ export default function FinancesPage() {
     if (isDemoMode()) {
       if (!budgetForm.amount) return
       const budgets = JSON.parse(localStorage.getItem('routine_budgets') || '[]') as Budget[]
-      const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
+      const monthStart = monthBounds().start
       const nextBudget: Budget = {
         id: crypto.randomUUID(),
         user_id: 'demo-user',
@@ -287,7 +240,7 @@ export default function FinancesPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user || !budgetForm.amount) return
 
-    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
+    const monthStart = monthBounds().start
 
     const { error } = await supabase.from('budgets').upsert({
       user_id: user.id,
@@ -338,6 +291,11 @@ export default function FinancesPage() {
   const budgetsOverLimit = summary?.budget_status.filter((b) => b.percentage > 100).length || 0
   const goalsFunded = savingsGoals.filter((goal) => goal.current_amount >= goal.target_amount).length
 
+  useEffect(() => {
+    fetchData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -346,13 +304,21 @@ export default function FinancesPage() {
     )
   }
 
+  if (loadError) return (
+    <div role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">
+      <p>{loadError}</p>
+      <button onClick={fetchData} className="mt-3 underline">Try again</button>
+    </div>
+  )
+
   return (
     <div className="space-y-8 animate-fade-in pb-12">
+      <Link href="/dashboard/decisions" className="card block p-5 border-indigo-200 hover:bg-indigo-50"><span className="font-semibold text-indigo-800">Plan a deadline →</span><p className="mt-1 text-sm text-slate-600">Forecast available cash and compare actions against your commitments.</p></Link>
       <PageHeader
         icon={DollarSign}
         section="Finances"
-        title="Money Command Center"
-        description="Track cash flow, spending pressure, budgets, and savings goals in the same rhythm as your focus and energy."
+        title="Your finances"
+        description="Your spending, budgets and savings in one place."
         action={
           <button
             onClick={() => setShowAddTransaction(true)}
@@ -473,7 +439,7 @@ export default function FinancesPage() {
                     <span className={`font-semibold ${t.type === 'income' ? 'text-emerald-600' : 'text-red-600'}`}>
                       {t.type === 'income' ? '+' : '-'}${t.amount.toFixed(2)}
                     </span>
-                    <button 
+                    <button
                       onClick={() => deleteTransaction(t.id)}
                       className="opacity-0 group-hover:opacity-100 p-1 hover:bg-slate-200 rounded transition-all"
                     >
@@ -492,7 +458,7 @@ export default function FinancesPage() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900">Budgets</h2>
-              <button 
+              <button
                 onClick={() => setShowAddBudget(true)}
                 className="text-sky-600 hover:text-sky-700 text-sm font-medium"
               >
@@ -517,7 +483,7 @@ export default function FinancesPage() {
                       </span>
                     </div>
                     <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className={`h-full rounded-full transition-all ${
                           b.percentage > 100 ? 'bg-red-500' : b.percentage > 80 ? 'bg-amber-500' : 'bg-emerald-500'
                         }`}
@@ -534,7 +500,7 @@ export default function FinancesPage() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900">Savings Goals</h2>
-              <button 
+              <button
                 onClick={() => setShowAddGoal(true)}
                 className="text-sky-600 hover:text-sky-700 text-sm font-medium"
               >
@@ -565,9 +531,9 @@ export default function FinancesPage() {
                       </span>
                     </div>
                     <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className="h-full rounded-full transition-all"
-                        style={{ 
+                        style={{
                           width: `${Math.min((goal.current_amount / goal.target_amount) * 100, 100)}%`,
                           backgroundColor: goal.color
                         }}
@@ -591,8 +557,8 @@ export default function FinancesPage() {
                 <button
                   onClick={() => setTransactionForm(f => ({ ...f, type: 'expense', category: 'Food' }))}
                   className={`flex-1 py-2 rounded-lg font-medium transition-colors ${
-                    transactionForm.type === 'expense' 
-                      ? 'bg-red-50 text-red-700 border border-red-200' 
+                    transactionForm.type === 'expense'
+                      ? 'bg-red-50 text-red-700 border border-red-200'
                       : 'bg-slate-100 text-slate-500 border border-slate-200'
                   }`}
                 >
@@ -601,8 +567,8 @@ export default function FinancesPage() {
                 <button
                   onClick={() => setTransactionForm(f => ({ ...f, type: 'income', category: 'Salary' }))}
                   className={`flex-1 py-2 rounded-lg font-medium transition-colors ${
-                    transactionForm.type === 'income' 
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                    transactionForm.type === 'income'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : 'bg-slate-100 text-slate-500 border border-slate-200'
                   }`}
                 >

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import { isDemoMode } from '@/lib/env'
 import { createClient } from '@/lib/supabase/client'
 import type { Activity, Interruption, PlannedActivity } from '@/lib/types'
 import { format, parseISO, startOfDay, endOfDay, isWithinInterval, differenceInMinutes } from 'date-fns'
@@ -22,28 +23,22 @@ export function TodayTimeline() {
   const [plannedActivities, setPlannedActivities] = useState<PlannedActivity[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
-  useEffect(() => {
-    loadTodayData()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadTodayData = async () => {
+  async function loadTodayData() {
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
-      if (isPlaceholder) {
+      if (isDemoMode()) {
         const storedActivities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         const storedInterruptions = JSON.parse(localStorage.getItem('routine_interruptions') || '[]')
         const storedPlans = JSON.parse(localStorage.getItem('routine_daily_plans') || '[]')
-        
+
         const todayStart = startOfDay(new Date())
         const todayEnd = endOfDay(new Date())
-        
+
         const todayActivities = storedActivities.filter((a: any) => {
           const start = parseISO(a.start_time)
           return start >= todayStart && start <= todayEnd
         })
-        
+
         const todayInterruptions = storedInterruptions.filter((i: any) => {
           const time = parseISO(i.time)
           return time >= todayStart && time <= todayEnd
@@ -51,7 +46,7 @@ export function TodayTimeline() {
 
         const todayPlan = storedPlans.find((p: any) => p.date === format(new Date(), 'yyyy-MM-dd'))
         setPlannedActivities(todayPlan?.planned_activities || [])
-        
+
         setActivities(todayActivities)
         setInterruptions(todayInterruptions)
         return
@@ -123,6 +118,11 @@ export function TodayTimeline() {
     return events.sort((a, b) => a.time.getTime() - b.time.getTime())
   }, [activities, interruptions, plannedActivities])
 
+  useEffect(() => {
+    loadTodayData()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="card p-6">
@@ -162,7 +162,7 @@ export function TodayTimeline() {
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="max-h-[32rem] space-y-2.5 overflow-y-auto overscroll-contain pr-2" role="region" aria-label="Daily activity list" tabIndex={0}>
         {allEvents.map((event, idx) => {
           if (event.type === 'activity') {
             const activity = event.data as Activity
@@ -238,7 +238,7 @@ export function TodayTimeline() {
             const planned = event.data as PlannedActivity
             const start = parseISO(planned.planned_start)
             const end = parseISO(planned.planned_end)
-            const isCompleted = activities.some(a => 
+            const isCompleted = activities.some(a =>
               a.category === planned.category &&
               Math.abs(parseISO(a.start_time).getTime() - start.getTime()) < 30 * 60 * 1000
             )

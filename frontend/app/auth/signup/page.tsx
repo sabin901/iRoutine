@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { clearPreviewSession, isDemoMode } from '@/lib/env'
 import { clearDemoWorkspace } from '@/lib/demo-data'
 import { getErrorMessage } from '@/lib/errors'
+import { Brand } from '@/components/brand'
 
 const signupImage =
   'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1700&q=90'
@@ -108,7 +109,7 @@ export default function SignUpPage() {
           />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(2,6,23,0.92)_0%,rgba(2,6,23,0.68)_54%,rgba(2,6,23,0.28)_100%)]" />
           <div className="relative flex h-full flex-col justify-between p-12 xl:p-14">
-            <Link href="/" className="w-fit text-xl font-bold text-white">iRoutine</Link>
+            <Link href="/" className="w-fit text-xl font-bold text-white" aria-label="Back home"><Brand dark /></Link>
 
             <div className="max-w-xl">
               <div className="mb-8 h-1.5 w-20 rounded-full bg-white/80" aria-hidden="true" />
@@ -119,7 +120,7 @@ export default function SignUpPage() {
                 Create your workspace and land directly in the dashboard with onboarding that guides first activation.
               </p>
 
-              <div className="mt-8 rounded-3xl border border-white/18 bg-white/12 p-4 shadow-2xl shadow-slate-950/30 backdrop-blur-xl">
+              <div aria-label="Example workspace" className="mt-8 rounded-3xl border border-white/18 bg-white/12 p-4 shadow-2xl shadow-slate-950/30 backdrop-blur-xl">
                 <div className="grid grid-cols-3 gap-3">
                   {activationCards.map(({ label, value, Icon, color, bars }) => (
                     <div key={label} className="rounded-2xl bg-white p-3">
@@ -152,7 +153,7 @@ export default function SignUpPage() {
         <section className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10 sm:px-8">
           <div className="w-full max-w-[480px]">
             <div className="mb-10 flex items-center justify-between lg:hidden">
-              <Link href="/" className="text-xl font-bold text-white">iRoutine</Link>
+              <Link href="/" className="text-xl font-bold text-white" aria-label="Back home"><Brand dark /></Link>
               <Link href="/auth/login" className="text-sm font-semibold text-slate-300 hover:text-white">Sign in</Link>
             </div>
 
@@ -167,7 +168,7 @@ export default function SignUpPage() {
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 {error && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                     {error}
                   </div>
                 )}
@@ -181,6 +182,7 @@ export default function SignUpPage() {
                   <label htmlFor="name" className="block text-sm font-bold text-slate-800">Name</label>
                   <input
                     id="name"
+                    autoComplete="name"
                     type="text"
                     required
                     value={name}
@@ -194,6 +196,7 @@ export default function SignUpPage() {
                   <label htmlFor="email" className="block text-sm font-bold text-slate-800">Email</label>
                   <input
                     id="email"
+                    autoComplete="email"
                     type="email"
                     required
                     value={email}
@@ -208,6 +211,7 @@ export default function SignUpPage() {
                   <div className="relative mt-2">
                     <input
                       id="password"
+                      autoComplete="new-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={8}

@@ -19,18 +19,13 @@ export function EnergyTracker() {
   const supabase = createClient()
   const toast = useToast()
 
-  // Load today's energy log when component mounts
-  useEffect(() => {
-    loadTodayEnergy()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
   /**
    * Load today's energy log from the backend.
-   * 
+   *
    * If a log exists for today, it pre-fills the form with that data.
    * If no log exists, the form shows default values.
    */
-  const loadTodayEnergy = async () => {
+  async function loadTodayEnergy() {
     try {
       if (isDemoMode()) {
         const today = new Date().toISOString().slice(0, 10)
@@ -54,7 +49,7 @@ export function EnergyTracker() {
 
       // Get backend API URL from environment variables
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-      
+
       // Fetch today's energy log
       // Backend endpoint: GET /api/energy/today
       const response = await fetch(`${API_URL}/api/energy/today`, {
@@ -84,11 +79,11 @@ export function EnergyTracker() {
 
   /**
    * Save energy log to the backend.
-   * 
+   *
    * This uses POST /api/energy which implements upsert behavior:
    * - If today's log exists, it updates it
    * - If no log exists, it creates a new one
-   * 
+   *
    * Only one log per day per user (enforced by database UNIQUE constraint).
    */
   const saveEnergyLog = async () => {
@@ -122,7 +117,7 @@ export function EnergyTracker() {
       if (!session) return
 
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-      
+
       // Send POST request to create/update energy log
       // Backend endpoint: POST /api/energy
       const response = await fetch(`${API_URL}/api/energy`, {
@@ -153,6 +148,13 @@ export function EnergyTracker() {
     }
   }
 
+
+  // Load today's energy log when component mounts
+  useEffect(() => {
+    loadTodayEnergy()
+  }, [])
+
+
   if (loading) {
     return (
       <div className="card p-6">
@@ -168,21 +170,21 @@ export function EnergyTracker() {
   }
 
   // Enhanced color logic with gradients
-  const energyColor = energyLevel >= 4 
-    ? 'text-green-600' 
-    : energyLevel >= 3 
-    ? 'text-yellow-500' 
+  const energyColor = energyLevel >= 4
+    ? 'text-green-600'
+    : energyLevel >= 3
+    ? 'text-yellow-500'
     : 'text-orange-500'
   const energyGradient = energyLevel >= 4
     ? 'from-green-400 to-emerald-500'
     : energyLevel >= 3
     ? 'from-yellow-400 to-amber-500'
     : 'from-orange-400 to-red-500'
-    
-  const stressColor = stressLevel <= 2 
-    ? 'text-blue-600' 
-    : stressLevel <= 3 
-    ? 'text-yellow-500' 
+
+  const stressColor = stressLevel <= 2
+    ? 'text-blue-600'
+    : stressLevel <= 3
+    ? 'text-yellow-500'
     : 'text-red-600'
   const stressGradient = stressLevel <= 2
     ? 'from-blue-400 to-cyan-500'

@@ -1,7 +1,7 @@
-"""Root conftest — ensures `backend/` is on sys.path so `import app` works."""
+"""Offline defaults for test collection; no production credentials are required."""
 
 import os
-import sys
 
-# Add the backend directory to Python's module search path
-sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault("SUPABASE_URL", "https://placeholder.supabase.co")
+os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
+os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key")

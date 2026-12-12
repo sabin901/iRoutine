@@ -15,10 +15,6 @@ const activationRoutes: Record<string, string> = {
 export function NextActionPanel() {
   const [state, setState] = useState<ReturnType<typeof getActivationState> | null>(null)
 
-  useEffect(() => {
-    setState(getActivationState())
-  }, [])
-
   const nextAction = useMemo(() => {
     if (!state) {
       return {
@@ -51,6 +47,12 @@ export function NextActionPanel() {
   }, [state])
 
   const Icon = nextAction.Icon
+
+
+  useEffect(() => {
+    setState(getActivationState())
+  }, [])
+
 
   return (
     <section className="mb-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm animate-slide-up">

@@ -7,7 +7,7 @@
 @layer base {
   :root {
     /* Clean light palette */
-    --page-bg: #eef3f8;
+    --page-bg: #f8fafc;
     --surface: #ffffff;
     --surface-hover: #f8fafc;
     --border: #e2e8f0;
@@ -15,9 +15,9 @@
     --text: #0f172a;
     --text-muted: #64748b;
     --text-subtle: #94a3b8;
-    --accent: #0ea5e9;
-    --accent-hover: #0284c7;
-    --accent-soft: #e0f2fe;
+    --accent: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-soft: #f0f9ff;
     --dark-block: #1e293b;
     --dark-block-soft: #334155;
   }
@@ -28,6 +28,8 @@
 
   body {
     background-color: var(--page-bg);
+    background-image: none;
+    background-attachment: fixed;
     color: var(--text);
     font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
@@ -69,7 +71,7 @@
     @apply rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors;
     background-color: var(--accent);
     color: white;
-    box-shadow: 0 10px 20px rgba(14, 165, 233, 0.16);
+    box-shadow: 0 2px 4px rgba(79, 70, 229, 0.12);
   }
   .btn-primary:hover {
     background-color: var(--accent-hover);
@@ -86,7 +88,7 @@
   }
 
   .section-label {
-    @apply text-xs font-bold uppercase tracking-[0.14em] text-slate-400;
+    @apply text-xs font-medium uppercase tracking-[0.12em] text-slate-500;
   }
 
   .metric-tile {
@@ -194,3 +196,21 @@ input[type="range"].slider::-moz-range-thumb {
   cursor: pointer;
   border: none;
 }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+summary { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Shared controls for the financial planning forms. */
+.input {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  background: white;
+  color: #0f172a;
+  min-width: 0;
+}
+.input:focus { outline: 2px solid #6366f1; outline-offset: 2px; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }

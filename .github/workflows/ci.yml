@@ -22,20 +22,31 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Run linter
         run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
 
       - name: Run tests
         env:
           TZ: UTC
         run: npm run test -- --watchAll=false --passWithNoTests --coverage=false
+
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
 
       - name: Build
         run: npm run build
@@ -43,6 +54,18 @@ jobs:
   backend:
     name: Backend Tests & Lint
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     
     defaults:
       run:
@@ -55,21 +78,26 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-test.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest pytest-cov black flake8
+          pip install -r requirements-test.txt
+          pip install pip-audit
+
+      - name: Dependency audit
+        run: pip-audit
 
       - name: Run linter
         run: |
-          black --check .
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+          black --check app main.py conftest.py integration_tests
+          flake8 app main.py integration_tests --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 app main.py integration_tests --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
       - name: Run tests
         env:
@@ -77,3 +105,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key"
           SUPABASE_ANON_KEY: "placeholder-anon-key"
         run: pytest
+
+      - name: Database and API isolation regression tests
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://postgres:test-only@localhost:5432/postgres
+          SUPABASE_URL: "https://placeholder.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key"
+          SUPABASE_ANON_KEY: "placeholder-anon-key"
+        run: pytest integration_tests --no-cov

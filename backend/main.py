@@ -1,6 +1,6 @@
 """FastAPI entrypoint for the iRoutine backend."""
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -17,6 +17,8 @@ from app.routers import (
     reflections,
     cross_domain,
     feedback,
+    decisions,
+    account,
 )
 from app.core.config import settings
 
@@ -37,10 +39,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["*"],
     max_age=3600,
 )
+
+app.include_router(account.router, prefix="/api", tags=["account"])
+app.include_router(decisions.router, prefix="/api", tags=["decisions"])
 
 # Keep routers grouped by product domain; all user data routes live under /api.
 app.include_router(activities.router, prefix="/api", tags=["activities"])
@@ -68,3 +73,16 @@ async def root(request: Request):
 async def health(request: Request):
     """Health check used by hosts and uptime monitors."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+@limiter.limit("30/minute")
+def readiness(request: Request):
+    """Readiness requires the release schema and a working database connection."""
+    from app.core.database import supabase
+
+    try:
+        supabase.table("decision_workspaces").select("user_id").limit(1).execute()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database is not ready")
+    return {"status": "ready"}

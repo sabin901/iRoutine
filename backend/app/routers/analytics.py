@@ -233,7 +233,7 @@ async def get_analytics_summary(
         )
 
         total_interruption_minutes = sum(
-            i.get("duration_minutes", 5) for i in interruptions
+            (i.get("duration_minutes") or 0) for i in interruptions
         )
 
         days_with_activity = len(

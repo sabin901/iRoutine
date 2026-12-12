@@ -18,7 +18,7 @@ export interface PatternDetection {
   type: 'positive' | 'negative' | 'neutral'
   pattern: string
   description: string
-  confidence: number
+
   suggestion: string
 }
 
@@ -70,7 +70,7 @@ export function calculateProductivityCurve(
       const end = parseISO(activity.end_time)
       const startHour = getHours(start)
       const duration = differenceInMinutes(end, start)
-      
+
       hourlyData[startHour].focusMinutes += duration
       hourlyData[startHour].sessions += 1
     })
@@ -114,17 +114,17 @@ export function detectPatterns(
     const hour = getHours(parseISO(a.start_time))
     return hour >= 6 && hour < 12 && focusCategories.includes(a.category)
   })
-  
+
   const eveningActivities = activities.filter(a => {
     const hour = getHours(parseISO(a.start_time))
     return hour >= 18 && hour < 24 && focusCategories.includes(a.category)
   })
 
-  const morningFocus = morningActivities.reduce((sum, a) => 
+  const morningFocus = morningActivities.reduce((sum, a) =>
     sum + differenceInMinutes(parseISO(a.end_time), parseISO(a.start_time)), 0
   )
-  
-  const eveningFocus = eveningActivities.reduce((sum, a) => 
+
+  const eveningFocus = eveningActivities.reduce((sum, a) =>
     sum + differenceInMinutes(parseISO(a.end_time), parseISO(a.start_time)), 0
   )
 
@@ -133,7 +133,7 @@ export function detectPatterns(
       type: 'positive',
       pattern: 'Morning Performer',
       description: 'You are significantly more productive in the morning',
-      confidence: 85,
+
       suggestion: 'Schedule your most important work before noon',
     })
   } else if (eveningFocus > morningFocus * 1.5) {
@@ -141,7 +141,7 @@ export function detectPatterns(
       type: 'positive',
       pattern: 'Evening Performer',
       description: 'You are significantly more productive in the evening',
-      confidence: 85,
+
       suggestion: 'Consider starting your day later and working into the evening',
     })
   }
@@ -161,7 +161,7 @@ export function detectPatterns(
       type: 'negative',
       pattern: 'Interruption Hotspot',
       description: `Most interruptions occur around ${peakInterruptionHour.hour}:00`,
-      confidence: 90,
+
       suggestion: `Block ${peakInterruptionHour.hour}:00-${peakInterruptionHour.hour + 1}:00 for non-critical work`,
     })
   }
@@ -178,7 +178,7 @@ export function detectPatterns(
       type: 'negative',
       pattern: 'Short Focus Sessions',
       description: 'Your average focus session is under 30 minutes',
-      confidence: 75,
+
       suggestion: 'Try the Pomodoro Technique: 25-minute focused sessions with 5-minute breaks',
     })
   } else if (avgSessionLength > 90) {
@@ -186,7 +186,7 @@ export function detectPatterns(
       type: 'neutral',
       pattern: 'Long Focus Sessions',
       description: 'Your average focus session exceeds 90 minutes',
-      confidence: 75,
+
       suggestion: 'Consider taking more frequent breaks to maintain quality',
     })
   } else {
@@ -194,7 +194,7 @@ export function detectPatterns(
       type: 'positive',
       pattern: 'Optimal Session Length',
       description: 'Your focus sessions are in the optimal 30-90 minute range',
-      confidence: 80,
+
       suggestion: 'Keep maintaining this healthy rhythm',
     })
   }
@@ -202,7 +202,7 @@ export function detectPatterns(
   // Pattern 4: Day of week analysis
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
   const focusByDay: Record<number, number> = {}
-  
+
   activities
     .filter(a => focusCategories.includes(a.category))
     .forEach(a => {
@@ -219,7 +219,7 @@ export function detectPatterns(
       type: 'positive',
       pattern: 'Weekly Peak',
       description: `${dayNames[bestDay.day]} is your most productive day`,
-      confidence: 80,
+
       suggestion: `Schedule critical tasks on ${dayNames[bestDay.day]}`,
     })
   }
@@ -246,7 +246,7 @@ export function detectPatterns(
         type: 'positive',
         pattern: 'Highly Consistent',
         description: 'Your daily focus time is very consistent',
-        confidence: 90,
+
         suggestion: 'This consistency is excellent for building habits',
       })
     } else if (coefficientOfVariation > 0.7) {
@@ -254,7 +254,7 @@ export function detectPatterns(
         type: 'negative',
         pattern: 'Inconsistent Schedule',
         description: 'Your daily focus time varies significantly',
-        confidence: 85,
+
         suggestion: 'Try to establish a more regular routine',
       })
     }
@@ -284,7 +284,7 @@ export function generateAdvancedInsights(
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
   const focusCategories = ['Study', 'Coding', 'Work', 'Reading']
   const focusByDay: Record<number, number> = {}
-  
+
   activities
     .filter(a => focusCategories.includes(a.category))
     .forEach(a => {
@@ -311,8 +311,8 @@ export function generateAdvancedInsights(
   const olderActivities = activities.slice(0, 10)
   const recentQuality = recentActivities.length > 0 ? 80 : 0 // Simplified
   const olderQuality = olderActivities.length > 0 ? 75 : 0 // Simplified
-  const focusQualityTrend: 'improving' | 'declining' | 'stable' = 
-    recentQuality > olderQuality + 5 ? 'improving' : 
+  const focusQualityTrend: 'improving' | 'declining' | 'stable' =
+    recentQuality > olderQuality + 5 ? 'improving' :
     recentQuality < olderQuality - 5 ? 'declining' : 'stable'
 
   // Generate predictions
@@ -331,11 +331,11 @@ export function generateAdvancedInsights(
 
   // Generate smart recommendations
   const recommendations: string[] = []
-  
+
   if (interruptionImpact > 5) {
     recommendations.push('Consider using "Do Not Disturb" mode during focus sessions')
   }
-  
+
   if (avgRecoveryTime > 15) {
     recommendations.push('Your interruptions last long - try setting strict time limits')
   }

@@ -1,5 +1,7 @@
 'use client'
 
+import { isDemoMode } from '@/lib/env'
+
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { ActivityCategory } from '@/lib/types'
@@ -47,9 +49,8 @@ export function ActivityForm() {
     setSuccess(false)
 
     try {
-      const isPlaceholder = !process.env.NEXT_PUBLIC_SUPABASE_URL || 
-                            process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder')
-      
+      const isPlaceholder = isDemoMode()
+
       if (isPlaceholder) {
         const activities = JSON.parse(localStorage.getItem('routine_activities') || '[]')
         activities.push({

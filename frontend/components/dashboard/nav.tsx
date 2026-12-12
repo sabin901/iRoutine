@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { clearPreviewSession, isDemoMode } from '@/lib/env'
+import { Brand } from '@/components/brand'
 import { CalendarDays, Home, LineChart, LogOut, Settings, UserRound, WalletCards } from 'lucide-react'
 
 export type DashboardUser = {
@@ -22,10 +23,13 @@ export function DashboardNav({ user }: { user: DashboardUser }) {
     user.email?.split('@')[0] ||
     'Demo User'
 
+  const preview = user.id === 'demo-user-id'
+
   const handleSignOut = async () => {
+    const demo = preview || isDemoMode()
     clearPreviewSession()
 
-    if (isDemoMode()) {
+    if (demo) {
       router.push('/')
       router.refresh()
       return
@@ -45,50 +49,27 @@ export function DashboardNav({ user }: { user: DashboardUser }) {
   ]
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 shadow-sm shadow-slate-900/[0.02] backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex min-h-16 flex-col gap-2 py-2 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-0">
-          <Link
-            href="/dashboard"
-            className="flex shrink-0 items-center gap-2.5 text-lg font-semibold text-slate-800"
-          >
-            <span className="text-sky-600">iRoutine</span>
-          </Link>
-
-          <div className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto pb-1 sm:mx-0 sm:pb-0">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href
-              const Icon = item.Icon
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    isActive
-                      ? 'bg-sky-50 text-sky-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                </Link>
-              )
-            })}
-            <div className="mx-2 hidden h-5 w-px bg-slate-200 sm:block" />
-            <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 md:flex">
-              <UserRound className="h-4 w-4 text-slate-500" />
-              <span className="max-w-28 truncate">{displayName}</span>
-            </div>
-            <button
-              onClick={handleSignOut}
-              className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign out</span>
+        <div className="flex h-16 items-center justify-between gap-3">
+          <Link href="/" aria-label="iRoutine home"><Brand /></Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-2 text-sm text-slate-500 sm:flex"><UserRound className="h-4 w-4" /><span className="max-w-36 truncate">{preview ? 'Sample workspace' : displayName}</span></span>
+            {preview && <Link href="/auth/signup" className="hidden text-sm font-medium text-sky-700 sm:block">Create account</Link>}
+            <button onClick={handleSignOut} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+              <LogOut className="h-4 w-4" /><span>{preview ? 'Exit sample' : 'Sign out'}</span>
             </button>
           </div>
         </div>
+        <nav aria-label="Workspace" className="grid grid-cols-5 gap-1 sm:flex sm:gap-6">
+          {navItems.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} aria-current={(pathname === href || (href !== '/dashboard' && pathname.startsWith(href + '/')) || (href === '/dashboard/finances' && pathname === '/dashboard/decisions')) ? 'page' : undefined}
+              className={`flex min-w-0 flex-col items-center gap-1 border-b-2 px-1 py-3 text-xs font-medium transition-colors sm:flex-row sm:gap-2 sm:px-1 sm:text-sm ${(pathname === href || (href !== '/dashboard' && pathname.startsWith(href + '/')) || (href === '/dashboard/finances' && pathname === '/dashboard/decisions')) ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:border-slate-200 hover:text-slate-900'}`}>
+              <Icon className="h-4 w-4" /><span>{label}</span>
+            </Link>
+          ))}
+        </nav>
       </div>
-    </nav>
+    </header>
   )
 }

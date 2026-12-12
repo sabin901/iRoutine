@@ -426,8 +426,10 @@ async def get_cross_domain_insights(
                             data={
                                 "low_energy_avg": round(avg_low, 2),
                                 "high_energy_avg": round(avg_high, 2),
-                                "difference_percent": round(
-                                    ((avg_low - avg_high) / avg_high * 100), 1
+                                "difference_percent": (
+                                    round(((avg_low - avg_high) / avg_high * 100), 1)
+                                    if avg_high > 0
+                                    else None
                                 ),
                             },
                             recommendation="Consider planning lighter tasks on low-energy days to reduce impulse spending.",

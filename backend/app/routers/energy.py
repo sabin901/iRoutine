@@ -22,7 +22,7 @@ how energy levels affect productivity, spending, and task completion.
 
 from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel, Field
-from datetime import datetime, date
+from datetime import datetime, date as Date
 from typing import Optional, List
 from app.core.auth import get_current_user
 from app.core.database import supabase
@@ -45,7 +45,7 @@ class EnergyLogCreate(BaseModel):
     """
 
     # Date defaults to today if not provided
-    date: Optional[date] = None
+    date: Optional[Date] = None
 
     # Energy level: 1 (very low) to 5 (very high)
     # Required field - core metric for energy tracking
@@ -106,7 +106,7 @@ async def create_energy_log(
 ):
     """Create or update energy log for a date."""
     try:
-        log_date = log.date or date.today()
+        log_date = log.date or Date.today()
 
         # Check if log exists for this date
         existing = (
@@ -207,12 +207,12 @@ async def get_today_energy_log(
     """
     try:
         # Query for today's log specifically
-        # Uses date.today() to get current date in server's timezone
+        # Uses Date.today() to get current date in server's timezone
         result = (
             supabase.table("energy_logs")
             .select("*")
             .eq("user_id", user_id)
-            .eq("date", date.today().isoformat())
+            .eq("date", Date.today().isoformat())
             .execute()
         )
 
